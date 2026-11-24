@@ -482,52 +482,72 @@ export const TAILORED_COMPETENCY_BLOCKS: Record<string, CompetencyTestBlock[]> =
   ]
 };
 
+// Función utilitaria para barajar aleatoriamente los comportamientos de cada bloque (Fisher-Yates)
+function shuffleBehaviors(behaviors: CompetencyBehaviorStatement[]): CompetencyBehaviorStatement[] {
+  const copy = [...behaviors];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// Dominios genéricos para generación adaptada si la competencia no está en las plantillas predefinidas
+const genericDomains = [
+  { area: 'Eficacia y Proactividad', actionL4: 'Demuestro iniciativa sobresaliente y visión anticipatoria en', actionL3: 'Ejecuto con constancia y esmero las tareas asociadas a', actionL2: 'Cumplo lo indispensable en lo relativo a', actionL1: 'Espero instrucciones precisas antes de actuar en' },
+  { area: 'Relaciones y Colaboración', actionL4: 'Inspiro y fortalezco activamente la sinergia colectiva aplicando', actionL3: 'Promuevo el buen trato y el diálogo fluido manteniendo', actionL2: 'Me limito a coordinar formalmente los aspectos de', actionL1: 'Prefiero trabajar de forma aislada sin comprometerme en' },
+  { area: 'Criterio y Toma de Decisiones', actionL4: 'Evalúo riesgos y elijo el mejor camino con criterio ético en', actionL3: 'Tomo decisiones ponderadas basadas en datos reales para', actionL2: 'Consulto a mi líder antes de resolver cualquier detalle de', actionL1: 'Decido con apresuramiento sin calibrar el impacto de' },
+  { area: 'Resiliencia y Presión', actionL4: 'Conservo el temple y el equilibrio aun en momentos críticos de', actionL3: 'Mantengo el ritmo y la concentración ante exigencias de', actionL2: 'Me siento temporalmente tensionado ante los desafíos de', actionL1: 'Me desmotivo con rapidez cuando surgen obstáculos en' },
+  { area: 'Calidad y Excelencia', actionL4: 'Perfecciono permanentemente los estándares más altos en', actionL3: 'Reviso con detenimiento mis entregables para garantizar', actionL2: 'Entrego lo justo dentro del estándar promedio de', actionL1: 'Doy por bueno el resultado sin verificar a fondo' },
+  { area: 'Adaptabilidad y Cambio', actionL4: 'Asimilo con entusiasmo y lidero la transformación en', actionL3: 'Me ajusto con flexibilidad a los nuevos esquemas de', actionL2: 'Acepto el cambio con cautela y cierto recelo en', actionL1: 'Opongo resistencia a modificar mis hábitos de' },
+  { area: 'Orientación a Resultados', actionL4: 'Supero con holgura los objetivos cuantitativos y cualitativos de', actionL3: 'Alcanzo las metas propuestas en los plazos fijados para', actionL2: 'Cumplo con lo justo para evitar llamadas de atención en', actionL1: 'Justifico el incumplimiento atribuyéndolo a factores de' },
+  { area: 'Ética y Transparencia', actionL4: 'Soy un referente inquebrantable de honestidad y rectitud en', actionL3: 'Actúo con lealtad y veracidad en todas las gestiones de', actionL2: 'Sigo las normas formales mientras haya supervisión en', actionL1: 'Busco atajos informales que reduzcan mi esfuerzo en' },
+  { area: 'Liderazgo e Influencia', actionL4: 'Movilizo y empodero a mis compañeros transmitiendo pasión por', actionL3: 'Guío con empatía y apertura a los demás reforzando', actionL2: 'Cumplo mi rol sin involucrarme en el desempeño de otros en', actionL1: 'Impongo mis puntos de vista sin escuchar alternativas en' },
+  { area: 'Innovación y Mejora Continua', actionL4: 'Diseño soluciones creativas y transformadoras que enriquecen', actionL3: 'Aporto sugerencias útiles y constructivas para optimizar', actionL2: 'Aplico los métodos conocidos sin proponer innovaciones en', actionL1: 'Considero innecesario alterar los procesos habituales de' }
+];
+
 // Generador inteligente de bloques conductuales adaptados para cualquier competencia del catálogo
-export function getCompetencyTestBlocks(competencyName: string, blockCount: number = 10): CompetencyTestBlock[] {
+export function getCompetencyTestBlocks(competencyName: string, blockCount: number = 10, shuffle: boolean = true): CompetencyTestBlock[] {
   const cleanName = competencyName.trim();
+  let baseBlocks: CompetencyTestBlock[] = [];
 
   // 1. Si existe configuración especializada exacta
   if (TAILORED_COMPETENCY_BLOCKS[cleanName]) {
-    return TAILORED_COMPETENCY_BLOCKS[cleanName].slice(0, blockCount);
-  }
-
-  // 2. Coincidencia parcial con las competencias maestras
-  const lower = cleanName.toLowerCase();
-  for (const key of Object.keys(TAILORED_COMPETENCY_BLOCKS)) {
-    if (lower.includes(key.toLowerCase()) || key.toLowerCase().includes(lower)) {
-      return TAILORED_COMPETENCY_BLOCKS[key].slice(0, blockCount);
+    baseBlocks = TAILORED_COMPETENCY_BLOCKS[cleanName].slice(0, blockCount);
+  } else {
+    // 2. Coincidencia parcial con las competencias maestras
+    const lower = cleanName.toLowerCase();
+    for (const key of Object.keys(TAILORED_COMPETENCY_BLOCKS)) {
+      if (lower.includes(key.toLowerCase()) || key.toLowerCase().includes(lower)) {
+        baseBlocks = TAILORED_COMPETENCY_BLOCKS[key].slice(0, blockCount);
+        break;
+      }
     }
   }
 
-  // 3. Generación adaptada algorítmica específica para la competencia solicitada
-  const genericDomains = [
-    { area: 'Eficacia y Proactividad', actionL4: 'Demuestro iniciativa sobresaliente y visión anticipatoria en', actionL3: 'Ejecuto con constancia y esmero las tareas asociadas a', actionL2: 'Cumplo lo indispensable en lo relativo a', actionL1: 'Espero instrucciones precisas antes de actuar en' },
-    { area: 'Relaciones y Colaboración', actionL4: 'Inspiro y fortalezco activamente la sinergia colectiva aplicando', actionL3: 'Promuevo el buen trato y el diálogo fluido manteniendo', actionL2: 'Me limito a coordinar formalmente los aspectos de', actionL1: 'Prefiero trabajar de forma aislada sin comprometerme en' },
-    { area: 'Criterio y Toma de Decisiones', actionL4: 'Evalúo riesgos y elijo el mejor camino con criterio ético en', actionL3: 'Tomo decisiones ponderadas basadas en datos reales para', actionL2: 'Consulto a mi líder antes de resolver cualquier detalle de', actionL1: 'Decido con apresuramiento sin calibrar el impacto de' },
-    { area: 'Resiliencia y Presión', actionL4: 'Conservo el temple y el equilibrio aun en momentos críticos de', actionL3: 'Mantengo el ritmo y la concentración ante exigencias de', actionL2: 'Me siento temporalmente tensionado ante los desafíos de', actionL1: 'Me desmotivo con rapidez cuando surgen obstáculos en' },
-    { area: 'Calidad y Excelencia', actionL4: 'Perfecciono permanentemente los estándares más altos en', actionL3: 'Reviso con detenimiento mis entregables para garantizar', actionL2: 'Entrego lo justo dentro del estándar promedio de', actionL1: 'Doy por bueno el resultado sin verificar a fondo' },
-    { area: 'Adaptabilidad y Cambio', actionL4: 'Asimilo con entusiasmo y lidero la transformación en', actionL3: 'Me ajusto con flexibilidad a los nuevos esquemas de', actionL2: 'Acepto el cambio con cautela y cierto recelo en', actionL1: 'Opongo resistencia a modificar mis hábitos de' },
-    { area: 'Orientación a Resultados', actionL4: 'Supero con holgura los objetivos cuantitativos y cualitativos de', actionL3: 'Alcanzo las metas propuestas en los plazos fijados para', actionL2: 'Cumplo con lo justo para evitar llamadas de atención en', actionL1: 'Justifico el incumplimiento atribuyéndolo a factores de' },
-    { area: 'Ética y Transparencia', actionL4: 'Soy un referente inquebrantable de honestidad y rectitud en', actionL3: 'Actúo con lealtad y veracidad en todas las gestiones de', actionL2: 'Sigo las normas formales mientras haya supervisión en', actionL1: 'Busco atajos informales que reduzcan mi esfuerzo en' },
-    { area: 'Liderazgo e Influencia', actionL4: 'Movilizo y empodero a mis compañeros transmitiendo pasión por', actionL3: 'Guío con empatía y apertura a los demás reforzando', actionL2: 'Cumplo mi rol sin involucrarme en el desempeño de otros en', actionL1: 'Impongo mis puntos de vista sin escuchar alternativas en' },
-    { area: 'Innovación y Mejora Continua', actionL4: 'Diseño soluciones creativas y transformadoras que enriquecen', actionL3: 'Aporto sugerencias útiles y constructivas para optimizar', actionL2: 'Aplico los métodos conocidos sin proponer innovaciones en', actionL1: 'Considero innecesario alterar los procesos habituales de' }
-  ];
+  // 3. Generación adaptada algorítmica específica para la competencia solicitada si no coincide
+  if (baseBlocks.length === 0) {
+    baseBlocks = Array.from({ length: blockCount }, (_, i) => {
+      const domain = genericDomains[i % genericDomains.length];
+      const bId = `gen_${i + 1}`;
+      const statements: CompetencyBehaviorStatement[] = [
+        { id: `${bId}_4`, text: `${domain.actionL4} ${cleanName.toLowerCase()}.`, level: 4 },
+        { id: `${bId}_3`, text: `${domain.actionL3} ${cleanName.toLowerCase()}.`, level: 3 },
+        { id: `${bId}_2`, text: `${domain.actionL2} ${cleanName.toLowerCase()}.`, level: 2 },
+        { id: `${bId}_1`, text: `${domain.actionL1} ${cleanName.toLowerCase()}.`, level: 1 }
+      ];
 
-  return Array.from({ length: blockCount }, (_, i) => {
-    const domain = genericDomains[i % genericDomains.length];
-    const bId = `gen_${i + 1}`;
-    // Barajamos levemente el orden para evitar patrones fijos en pantalla
-    const statements: CompetencyBehaviorStatement[] = [
-      { id: `${bId}_4`, text: `${domain.actionL4} ${cleanName.toLowerCase()}.`, level: 4 },
-      { id: `${bId}_3`, text: `${domain.actionL3} ${cleanName.toLowerCase()}.`, level: 3 },
-      { id: `${bId}_2`, text: `${domain.actionL2} ${cleanName.toLowerCase()}.`, level: 2 },
-      { id: `${bId}_1`, text: `${domain.actionL1} ${cleanName.toLowerCase()}.`, level: 1 }
-    ];
+      return {
+        blockNumber: i + 1,
+        behaviors: statements
+      };
+    });
+  }
 
-    return {
-      blockNumber: i + 1,
-      behaviors: statements
-    };
-  });
+  // 4. Barajar aleatoriamente los 4 comportamientos dentro de cada bloque para eliminar sesgos posicionales
+  return baseBlocks.map(block => ({
+    ...block,
+    behaviors: shuffle ? shuffleBehaviors(block.behaviors) : [...block.behaviors]
+  }));
 }
 
