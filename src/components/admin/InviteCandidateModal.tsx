@@ -121,8 +121,10 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
   const [autoFilledNotice, setAutoFilledNotice] = useState<boolean>(false);
   const [addModalError, setAddModalError] = useState<string | null>(null);
 
-  // Timer para debounce de búsqueda por correo
+  // Timer para debounce de búsqueda por correo y control de última búsqueda activa
   const searchTimeoutRef = useRef<any>(null);
+  const latestSearchEmailRef = useRef<string>('');
+  const autoFilledRef = useRef<boolean>(false);
 
   // =========================================================================
   // PANTALLA DE ÉXITO Y CREDENCIALES GENERADAS
@@ -143,7 +145,7 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
   const [emailErrorDetails, setEmailErrorDetails] = useState<Record<string, string>>({});
 
   // =========================================================================
-  // AUTOCOMPLETADO POR CORREO ELECTRÓNICO (Búsqueda en Supabase / Banco de datos)
+  // AUTOCOMPLETADO POR CORREO ELECTRÓNICO (Búsqueda estricta en Supabase)
   // =========================================================================
   const searchEmailInDatabase = async (emailToSearch: string) => {
     const clean = emailToSearch.trim().toLowerCase();
@@ -154,17 +156,26 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
 
     setIsSearchingEmail(true);
     try {
+      const escapedClean = clean.replace(/[\\%_]/g, '\\$&');
       // 1. Buscar EXCLUSIVAMENTE en la tabla `candidatos` de la base de datos Supabase
-      const { data: foundCand, error } = await supabase
+      const { data: rows, error } = await supabase
         .from('candidatos')
         .select('nombre_completo, dni, telefono, correo, whatsapp_user')
-        .ilike('correo', clean)
+        .ilike('correo', escapedClean)
         .order('actualizado_en', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .limit(5);
 
-      if (!error && foundCand && foundCand.nombre_completo) {
-        const rawName = foundCand.nombre_completo.trim();
+      // Descartar si el usuario ya cambió el correo mientras esperaba respuesta
+      if (latestSearchEmailRef.current !== clean) return;
+
+      const foundCand = Array.isArray(rows)
+        ? rows.find((r: any) => String(r.correo || '').trim().toLowerCase() === clean)
+        : null;
+
+      const rawName = String(foundCand?.nombre_completo || '').trim();
+      const isPlaceholderName = !rawName || /^(postulante|postulante gea|s\/d|n\/a)$/i.test(rawName);
+
+      if (!error && foundCand && !isPlaceholderName) {
         const parts = rawName.split(/\s+/);
         let fName = '';
         let lName = '';
@@ -183,11 +194,17 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
           lName = parts.slice(2).join(' ');
         }
 
+        const rawDni = String(foundCand.dni || '').trim();
+        const safeDni = /^(s\/d|n\/a|-+)$/i.test(rawDni) ? '' : rawDni;
+        const rawPhone = String(foundCand.telefono || foundCand.whatsapp_user || '').trim();
+        const safePhone = (!rawPhone || rawPhone === '+51 900 000 000' || /^(s\/t|n\/a|-+)$/i.test(rawPhone)) ? '' : rawPhone;
+
         setNewFirstName(fName.toUpperCase());
         setNewLastName(lName.toUpperCase());
-        setFoundDni(foundCand.dni || '');
-        setFoundPhone(foundCand.telefono || foundCand.whatsapp_user || '');
+        setFoundDni(safeDni);
+        setFoundPhone(safePhone);
         setAutoFilledNotice(true);
+        autoFilledRef.current = true;
         return;
       }
 
@@ -197,15 +214,20 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
       setFoundDni('');
       setFoundPhone('');
       setAutoFilledNotice(false);
+      autoFilledRef.current = false;
     } catch (err) {
+      if (latestSearchEmailRef.current !== clean) return;
       console.warn('[InviteCandidateModal] Error buscando candidato por correo:', err);
       setNewFirstName('');
       setNewLastName('');
       setFoundDni('');
       setFoundPhone('');
       setAutoFilledNotice(false);
+      autoFilledRef.current = false;
     } finally {
-      setIsSearchingEmail(false);
+      if (latestSearchEmailRef.current === clean) {
+        setIsSearchingEmail(false);
+      }
     }
   };
 
@@ -218,12 +240,25 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
     }
 
     const clean = val.trim().toLowerCase();
+    latestSearchEmailRef.current = clean;
+
+    // Limpiar de inmediato datos autocompletados previos si el correo cambió
+    if (autoFilledRef.current) {
+      setAutoFilledNotice(false);
+      setNewFirstName('');
+      setNewLastName('');
+      setFoundDni('');
+      setFoundPhone('');
+      autoFilledRef.current = false;
+    }
+
     if (clean.includes('@') && clean.includes('.')) {
       searchTimeoutRef.current = setTimeout(() => {
         searchEmailInDatabase(clean);
       }, 350);
     } else {
       // Si el correo está incompleto o se borró, no llenar nada
+      setIsSearchingEmail(false);
       setAutoFilledNotice(false);
       setNewFirstName('');
       setNewLastName('');
@@ -649,6 +684,8 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
                 setNewCountry('Perú');
                 setAddModalError(null);
                 setAutoFilledNotice(false);
+                latestSearchEmailRef.current = '';
+                autoFilledRef.current = false;
                 setShowAddModal(true);
               }}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold shadow-2xs transition-all cursor-pointer"
@@ -826,7 +863,7 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
               </div>
 
               {/* Formulario */}
-              <form onSubmit={handleAddCandidateSubmit} className="space-y-4 pt-4">
+              <form onSubmit={handleAddCandidateSubmit} autoComplete="off" className="space-y-4 pt-4">
                 
                 {/* 1. Correo electrónico con Búsqueda Automática */}
                 <div>
@@ -836,6 +873,8 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
                   <div className="relative">
                     <input
                       type="email"
+                      name="candidate_lookup_email"
+                      autoComplete="off"
                       value={newEmail}
                       onChange={(e) => handleEmailInputChange(e.target.value)}
                       placeholder="example@evaluar.com"
@@ -862,6 +901,8 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
                   </label>
                   <div className="relative">
                     <select
+                      name="candidate_country"
+                      autoComplete="off"
                       value={newCountry}
                       onChange={(e) => setNewCountry(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-800 bg-white focus:outline-none focus:border-[#6355A4] focus:ring-1 focus:ring-purple-200 cursor-pointer appearance-none pr-9"
@@ -882,6 +923,8 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
                     </label>
                     <input
                       type="text"
+                      name="candidate_first_name_no_autofill"
+                      autoComplete="new-password"
                       value={newFirstName}
                       onChange={(e) => setNewFirstName(e.target.value)}
                       placeholder="Nombre"
@@ -895,6 +938,8 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
                     </label>
                     <input
                       type="text"
+                      name="candidate_last_name_no_autofill"
+                      autoComplete="new-password"
                       value={newLastName}
                       onChange={(e) => setNewLastName(e.target.value)}
                       placeholder="Apellido"
@@ -912,6 +957,8 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
                     </label>
                     <input
                       type="text"
+                      name="candidate_dni_no_autofill"
+                      autoComplete="new-password"
                       maxLength={8}
                       value={foundDni}
                       onChange={(e) => {
@@ -928,6 +975,8 @@ export const InviteCandidateModal: React.FC<InviteCandidateModalProps> = ({
                     </label>
                     <input
                       type="text"
+                      name="candidate_phone_no_autofill"
+                      autoComplete="new-password"
                       value={foundPhone}
                       onChange={(e) => setFoundPhone(e.target.value)}
                       placeholder="+51 984 123 456"

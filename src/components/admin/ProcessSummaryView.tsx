@@ -140,13 +140,19 @@ export const ProcessSummaryView: React.FC<ProcessSummaryViewProps> = ({
     ];
   }
 
-  const weightPerComp = Math.round(100 / rawComps.length);
-  const competenciesList = rawComps.map((name) => {
+  const compWeightsMap: Record<string, number> = meta.competencyWeights || (process as any).competencyWeights || {};
+  const compCount = rawComps.length;
+  const compBase = compCount > 0 ? Math.floor(100 / compCount) : 0;
+  const compRem = compCount > 0 ? 100 % compCount : 0;
+  const competenciesList = rawComps.map((name, idx) => {
     const rawVal = rawComp && typeof rawComp[name] === 'number' ? rawComp[name] : undefined;
     const levelVal = competencyLevels[name] ?? (rawVal && rawVal <= 10 ? rawVal : 7);
+    const pesoVal = compWeightsMap[name] !== undefined && !isNaN(Number(compWeightsMap[name]))
+      ? Number(compWeightsMap[name])
+      : compBase + (idx < compRem ? 1 : 0);
     return {
       name,
-      peso: weightPerComp,
+      peso: pesoVal,
       valorEsperado: levelVal
     };
   });
@@ -154,27 +160,34 @@ export const ProcessSummaryView: React.FC<ProcessSummaryViewProps> = ({
   // 2. Cuestionarios de Conocimientos reales
   let knowledgeItemsList: Array<{ name: string; difficulty: string; questions: number; peso: number }> = [];
   if (Array.isArray(meta.knowledgeItems) && meta.knowledgeItems.length > 0) {
-    knowledgeItemsList = meta.knowledgeItems.map((k: any) => ({
+    const kCount = meta.knowledgeItems.length;
+    const kBase = Math.floor(100 / kCount);
+    const kRem = 100 % kCount;
+    knowledgeItemsList = meta.knowledgeItems.map((k: any, idx: number) => ({
       name: typeof k === 'string' ? k : k.name,
       difficulty: k.difficulty || 'Media',
       questions: k.totalQuestions || 20,
-      peso: k.weight || Math.round(100 / meta.knowledgeItems.length)
+      peso: typeof k.weight === 'number' && !isNaN(k.weight) ? k.weight : kBase + (idx < kRem ? 1 : 0)
     }));
   } else if (Array.isArray(meta.knowledgeQuestionnaires) && meta.knowledgeQuestionnaires.length > 0) {
-    const defaultWeight = Math.round(100 / meta.knowledgeQuestionnaires.length);
-    knowledgeItemsList = meta.knowledgeQuestionnaires.map((name: string) => ({
+    const kCount = meta.knowledgeQuestionnaires.length;
+    const kBase = Math.floor(100 / kCount);
+    const kRem = 100 % kCount;
+    knowledgeItemsList = meta.knowledgeQuestionnaires.map((name: string, idx: number) => ({
       name,
       difficulty: 'Media',
       questions: 20,
-      peso: defaultWeight
+      peso: kBase + (idx < kRem ? 1 : 0)
     }));
   } else if (process.knowledgeQuestionnaires && process.knowledgeQuestionnaires.length > 0) {
-    const defaultWeight = Math.round(100 / process.knowledgeQuestionnaires.length);
-    knowledgeItemsList = process.knowledgeQuestionnaires.map((name: string) => ({
+    const kCount = process.knowledgeQuestionnaires.length;
+    const kBase = Math.floor(100 / kCount);
+    const kRem = 100 % kCount;
+    knowledgeItemsList = process.knowledgeQuestionnaires.map((name: string, idx: number) => ({
       name,
       difficulty: 'Media',
       questions: 20,
-      peso: defaultWeight
+      peso: kBase + (idx < kRem ? 1 : 0)
     }));
   } else {
     knowledgeItemsList = [

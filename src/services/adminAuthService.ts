@@ -46,7 +46,7 @@ export const AdminAuthService = {
             .then();
 
           return {
-            role: (data.role as any) || 'SUPER_ADMIN',
+            role: (String(data.role || 'SUPER_ADMIN').trim().toUpperCase() as any),
             userId: data.id,
             fullName: data.full_name || 'Bryan • Super Admin',
             email: data.email || `${data.username}@geaperu.pe`,

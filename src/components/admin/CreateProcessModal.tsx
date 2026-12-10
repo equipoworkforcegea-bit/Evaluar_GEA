@@ -247,7 +247,7 @@ export const CreateProcessModal: React.FC<CreateProcessModalProps> = ({
     setCurrentStep(3);
   };
 
-  // Helper de búsqueda para autocompletar candidato registrado
+  // Helper de búsqueda para autocompletar candidato registrado (solo si existe coincidencia exacta en BD)
   const searchEmailOrDniInDatabase = async (val: string) => {
     const clean = val.trim().toLowerCase();
     if (!clean) return;
@@ -256,18 +256,32 @@ export const CreateProcessModal: React.FC<CreateProcessModalProps> = ({
       const isDni = /^\d{7,8}$/.test(clean);
       if (!isEmail && !isDni) return;
 
-      const { data } = await supabase
+      const escapedClean = clean.replace(/[\\%_]/g, '\\$&');
+      const query = supabase
         .from('candidatos')
         .select('nombre_completo, dni, correo, telefono')
-        .or(isEmail ? `correo.ilike.${clean}` : `dni.eq.${clean}`)
-        .limit(1)
-        .maybeSingle();
+        .order('actualizado_en', { ascending: false })
+        .limit(5);
 
-      if (data) {
-        if (data.nombre_completo && !candFullName) setCandFullName(data.nombre_completo.toUpperCase());
-        if (data.dni && !candDni) setCandDni(data.dni);
-        if (data.correo && !candEmail) setCandEmail(data.correo);
-        if (data.telefono) setCandPhone(data.telefono);
+      const { data: rows } = isEmail
+        ? await query.ilike('correo', escapedClean)
+        : await query.eq('dni', clean);
+
+      const match = Array.isArray(rows)
+        ? rows.find((r: any) =>
+            isEmail
+              ? String(r.correo || '').trim().toLowerCase() === clean
+              : String(r.dni || '').trim() === clean
+          )
+        : null;
+
+      if (match) {
+        const rawName = String(match.nombre_completo || '').trim();
+        const isPlaceholder = !rawName || /^(postulante|postulante gea|s\/d|n\/a)$/i.test(rawName);
+        if (!isPlaceholder && !candFullName) setCandFullName(rawName.toUpperCase());
+        if (match.dni && !/^(s\/d|n\/a|-+)$/i.test(String(match.dni)) && !candDni) setCandDni(match.dni);
+        if (match.correo && !candEmail) setCandEmail(match.correo);
+        if (match.telefono && match.telefono !== '+51 900 000 000') setCandPhone(match.telefono);
       }
     } catch {}
   };
@@ -1049,9 +1063,11 @@ export const CreateProcessModal: React.FC<CreateProcessModalProps> = ({
                     </div>
 
                     {/* Formulario rápido para agregar postulante */}
-                    <form onSubmit={handleAddCandidate} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <form onSubmit={handleAddCandidate} autoComplete="off" className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                       <input
                         type="text"
+                        name="proc_cand_fullname_no_autofill"
+                        autoComplete="new-password"
                         placeholder="Nombre completo"
                         value={candFullName}
                         onChange={(e) => setCandFullName(e.target.value)}
@@ -1059,6 +1075,8 @@ export const CreateProcessModal: React.FC<CreateProcessModalProps> = ({
                       />
                       <input
                         type="text"
+                        name="proc_cand_dni_no_autofill"
+                        autoComplete="new-password"
                         placeholder="DNI (8 dígitos)"
                         value={candDni}
                         onChange={(e) => {
@@ -1070,6 +1088,8 @@ export const CreateProcessModal: React.FC<CreateProcessModalProps> = ({
                       />
                       <input
                         type="email"
+                        name="proc_cand_email_no_autofill"
+                        autoComplete="off"
                         placeholder="Correo electrónico *"
                         value={candEmail}
                         onChange={(e) => {

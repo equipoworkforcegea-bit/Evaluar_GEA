@@ -138,10 +138,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   }, [resetProcessesTrigger]);
 
-  const activeTab: MainAdminTab = activeTabProp || internalTab;
+  const isReclutador = session?.role === 'RECLUTADOR' || session?.role === 'RECRUITER';
+  const RECLUTADOR_ALLOWED_TABS: MainAdminTab[] = ['PROCESOS', 'ANALITICA', 'INFORMES', 'POSTULANTES'];
+  const rawActiveTab: MainAdminTab = activeTabProp || internalTab;
+  const activeTab: MainAdminTab = isReclutador && !RECLUTADOR_ALLOWED_TABS.includes(rawActiveTab)
+    ? 'PROCESOS'
+    : rawActiveTab;
   const setActiveTab = (tab: MainAdminTab) => {
-    setInternalTab(tab);
-    onTabChange?.(tab);
+    const safeTab = isReclutador && !RECLUTADOR_ALLOWED_TABS.includes(tab) ? 'PROCESOS' : tab;
+    setInternalTab(safeTab);
+    onTabChange?.(safeTab);
   };
 
   // Tests and profiles management state (Separados limpiamente para reflejar datos reales de Supabase)

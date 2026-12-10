@@ -388,16 +388,18 @@ function mapSupabaseToCandidate(row: any): Candidate {
     isConsentSigned: Boolean(row.consentimiento_firmado || row.is_consent_signed),
     consentSignedAt: row.consentimiento_firmado_en || row.consent_signed_at,
     retryCount: (() => {
+      let localRetries = 0;
       if (typeof window !== 'undefined' && row.id) {
         try {
           const raw = localStorage.getItem('evaluar_candidate_retries');
           if (raw) {
             const parsed = JSON.parse(raw);
-            return Number(parsed[row.id] || 0);
+            localRetries = Number(parsed[row.id] || 0);
           }
         } catch {}
       }
-      return 0;
+      const dbRetries = Number(row._retry_count_db || 0);
+      return Math.max(localRetries, dbRetries);
     })()
   };
 }
@@ -592,6 +594,7 @@ export const CandidateDataService = {
           const kStats = kStatsMap.get(c.id);
           const cStats = cStatsMap.get(c.id);
           const hasD = dMap.has(c.id);
+          const retryCountDb = notifResets.filter((n: any) => n.candidato_id === c.id).length;
 
           const kAvg = kStats && kStats.totalMax > 0 ? Math.round((kStats.totalScore / kStats.totalMax) * 100) : null;
           const cAvg = cStats && cStats.count > 0 ? Math.round(cStats.totalScore / cStats.count) : null;
@@ -612,6 +615,7 @@ export const CandidateDataService = {
           if (hasAnyActiveTest) {
             return {
               ...c,
+              _retry_count_db: retryCountDb,
               puntaje: finalScore,
               estado: isExplicitlyEvaluated ? 'EVALUADO' : 'EN_CURSO',
               completado_en: isExplicitlyEvaluated ? (c.completado_en || kStats?.lastDate || cStats?.lastDate || dMap.get(c.id)) : null
@@ -622,6 +626,7 @@ export const CandidateDataService = {
             const isReset = Boolean(rAll);
             return {
               ...c,
+              _retry_count_db: retryCountDb,
               puntaje: null,
               estado: (isReset || rawStatus === 'INVITADO' || rawStatus === 'SIN_INICIAR' || !isExplicitlyEvaluated) ? 'INVITADO' : c.estado,
               iniciado_en: isReset ? null : c.iniciado_en,

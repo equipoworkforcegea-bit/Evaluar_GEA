@@ -73,6 +73,8 @@ interface AdminViewProps {
   onSwitchToCandidateView: (id?: string) => void;
 }
 
+const RECLUTADOR_ALLOWED_TABS: MainAdminTab[] = ['PROCESOS', 'ANALITICA', 'INFORMES', 'POSTULANTES'];
+
 // Componente de Vista Administrativa con Barra Lateral Izquierda (Evaluar v4.1.2)
 function AdminView({
   session,
@@ -90,8 +92,20 @@ function AdminView({
   const navigate = useNavigate();
   const location = useLocation();
 
+  const isReclutador = session.role === 'RECLUTADOR' || session.role === 'RECRUITER';
+
   // Obtener pestaña activa a partir de la URL
-  const activeTab: MainAdminTab = (tab && PATH_TO_TAB[tab.toLowerCase()]) || 'PROCESOS';
+  const rawActiveTab: MainAdminTab = (tab && PATH_TO_TAB[tab.toLowerCase()]) || 'PROCESOS';
+  const activeTab: MainAdminTab = isReclutador && !RECLUTADOR_ALLOWED_TABS.includes(rawActiveTab)
+    ? 'PROCESOS'
+    : rawActiveTab;
+
+  // Redirigir si un usuario Reclutador intenta ingresar por URL a una sección restringida
+  useEffect(() => {
+    if (isReclutador && !RECLUTADOR_ALLOWED_TABS.includes(rawActiveTab)) {
+      navigate('/admin/procesos', { replace: true });
+    }
+  }, [isReclutador, rawActiveTab, navigate]);
 
   const searchParams = new URLSearchParams(location.search);
   const rawModulo = searchParams.get('modulo')?.toUpperCase();
@@ -129,6 +143,10 @@ function AdminView({
   const [processResetTrigger, setProcessResetTrigger] = useState(0);
 
   const handleTabChange = (newTab: MainAdminTab) => {
+    if (isReclutador && !RECLUTADOR_ALLOWED_TABS.includes(newTab)) {
+      navigate('/admin/procesos');
+      return;
+    }
     if (newTab === 'PERFILES') {
       setProfileResetTrigger(prev => prev + 1);
     }
@@ -201,11 +219,13 @@ function AdminView({
       </div>
 
       {/* PANEL DE NOTIFICACIONES (drawer deslizante) */}
-      <NotificationsPanel
-        isOpen={notifPanelOpen}
-        onClose={() => setNotifPanelOpen(false)}
-        onUnreadCountChange={setUnreadNotifications}
-      />
+      {!isReclutador && (
+        <NotificationsPanel
+          isOpen={notifPanelOpen}
+          onClose={() => setNotifPanelOpen(false)}
+          onUnreadCountChange={setUnreadNotifications}
+        />
+      )}
     </div>
   );
 }
@@ -607,7 +627,7 @@ export default function App() {
       <Route 
         path="/admin" 
         element={
-          <ProtectedRoute session={session} allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+          <ProtectedRoute session={session} allowedRoles={['SUPER_ADMIN', 'ADMIN', 'ANALISTA_RECLT', 'RECLUTADOR', 'RECRUITER']}>
             <Navigate to="/admin/procesos" replace />
           </ProtectedRoute>
         } 
@@ -617,7 +637,7 @@ export default function App() {
       <Route
         path="/admin/:tab/:processId?"
         element={
-          <ProtectedRoute session={session} allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+          <ProtectedRoute session={session} allowedRoles={['SUPER_ADMIN', 'ADMIN', 'ANALISTA_RECLT', 'RECLUTADOR', 'RECRUITER']}>
             <AdminView
               session={session!}
               candidates={candidates}

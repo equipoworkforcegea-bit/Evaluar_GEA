@@ -79,12 +79,14 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
 
   return (
     <>
-      {/* Visualizador de reporte oficial multipágina de 15 páginas */}
+      {/* Visualizador de reporte oficial multipágina */}
       {showFullPdfView && (
         <EvaluarOfficialPdfReport
           candidate={candidate}
           process={process}
           hideSensitiveData={hideSensitiveData}
+          sections={sections}
+          reportFormat={format}
           onClose={() => setShowFullPdfView(false)}
         />
       )}

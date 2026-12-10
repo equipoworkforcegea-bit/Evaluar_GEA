@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { EvaluationTest, TestStageConfig } from '../../types';
 import { generateSafeUuid, ProcessDataService } from '../../services/processDataService';
+import { supabase } from '../../services/supabaseClient';
 import { AuthStorage } from '../../services/authStorage';
 import { 
   QUESTIONNAIRE_CATALOG, 
@@ -551,24 +552,127 @@ export const CreateProfileView: React.FC<CreateProfileViewProps> = ({
   const [isAccordionOpen, setIsAccordionOpen] = useState(false);
   const [showAdvancedConfig, setShowAdvancedConfig] = useState(false);
 
-  // Conocimiento State & Items (si es perfil nuevo, arranca vacío)
-  const [knowledgeItems, setKnowledgeItems] = useState<KnowledgeItemConfig[]>(() => {
-    if (!initialProfile) return [];
-    if (initialProfile.knowledgeQuestionnaires && initialProfile.knowledgeQuestionnaires.length > 0) {
-      const qWeight = Math.round(100 / initialProfile.knowledgeQuestionnaires.length);
-      return initialProfile.knowledgeQuestionnaires.map((qName, idx) => ({
+  const buildKnowledgeItemsFromProfile = (prof?: EvaluationTest | null): KnowledgeItemConfig[] => {
+    if (!prof) return [];
+    const rawComp = (prof as any)?.competencias;
+    const savedItems: any[] =
+      (Array.isArray((prof as any).knowledgeItems) && (prof as any).knowledgeItems.length > 0)
+        ? (prof as any).knowledgeItems
+        : (Array.isArray(rawComp?._metadata?.knowledgeItems) ? rawComp._metadata.knowledgeItems : []);
+
+    if (savedItems.length > 0) {
+      const count = savedItems.length;
+      const base = Math.floor(100 / count);
+      const rem = 100 % count;
+      return savedItems.map((it: any, idx: number) => {
+        if (typeof it === 'string') {
+          return {
+            id: `k_${idx + 1}`,
+            name: it,
+            weight: base + (idx < rem ? 1 : 0),
+            isConfigured: true,
+            difficulty: 'Media',
+            totalQuestions: 20,
+            questionsLow: 5,
+            maxLow: 30,
+            questionsMed: 10,
+            maxMed: 25,
+            questionsHigh: 5,
+            maxHigh: 15,
+            timeControl: true,
+            minutes: 2,
+            scoreScale: 20,
+            questionOrder: 'Predefinido',
+            instructions: ''
+          };
+        }
+        return {
+          questionsLow: 5,
+          maxLow: 30,
+          questionsMed: 10,
+          maxMed: 25,
+          questionsHigh: 5,
+          maxHigh: 15,
+          timeControl: true,
+          minutes: 2,
+          scoreScale: 20,
+          questionOrder: 'Predefinido',
+          instructions: '',
+          ...it,
+          id: it.id || `k_${idx + 1}`,
+          name: it.name || `Cuestionario ${idx + 1}`,
+          weight: typeof it.weight === 'number' && !isNaN(it.weight) ? it.weight : base + (idx < rem ? 1 : 0),
+          isConfigured: it.isConfigured ?? true,
+          difficulty: it.difficulty || 'Media',
+          totalQuestions: it.totalQuestions || 20
+        };
+      });
+    }
+
+    if (prof.knowledgeQuestionnaires && prof.knowledgeQuestionnaires.length > 0) {
+      const count = prof.knowledgeQuestionnaires.length;
+      const base = Math.floor(100 / count);
+      const rem = 100 % count;
+      return prof.knowledgeQuestionnaires.map((qName, idx) => ({
         id: `k_${idx + 1}`,
         name: qName,
-        weight: idx === initialProfile.knowledgeQuestionnaires!.length - 1 
-          ? (100 - qWeight * (initialProfile.knowledgeQuestionnaires!.length - 1)) 
-          : qWeight,
+        weight: base + (idx < rem ? 1 : 0),
         isConfigured: true,
-        difficulty: 'MEDIO',
-        totalQuestions: 20
+        difficulty: 'Media',
+        totalQuestions: 20,
+        questionsLow: 5,
+        maxLow: 30,
+        questionsMed: 10,
+        maxMed: 25,
+        questionsHigh: 5,
+        maxHigh: 15,
+        timeControl: true,
+        minutes: 2,
+        scoreScale: 20,
+        questionOrder: 'Predefinido',
+        instructions: ''
       }));
     }
     return DEFAULT_KNOWLEDGE_ITEMS;
-  });
+  };
+
+  const buildCompetencyLevelsFromProfile = (prof?: EvaluationTest | null): Record<string, number> => {
+    const levels: Record<string, number> = {};
+    const rawComp = (prof as any)?.competencias;
+    const metaLevels = (prof as any)?.competencyLevels || rawComp?._metadata?.competencyLevels || {};
+    (prof?.selectedCompetencies || []).forEach(comp => {
+      if (metaLevels[comp] !== undefined) {
+        levels[comp] = metaLevels[comp];
+      } else if (rawComp && typeof rawComp[comp] === 'number') {
+        const val = rawComp[comp];
+        levels[comp] = val > 10 ? 7 : Math.max(1, Math.min(10, val));
+      } else {
+        levels[comp] = 7;
+      }
+    });
+    return levels;
+  };
+
+  const buildCompetencyWeightsFromProfile = (prof?: EvaluationTest | null): Record<string, number> => {
+    const weights: Record<string, number> = {};
+    const rawComp = (prof as any)?.competencias;
+    const metaWeights = (prof as any)?.competencyWeights || rawComp?._metadata?.competencyWeights || {};
+    const comps = prof?.selectedCompetencies || [];
+    const count = comps.length;
+    comps.forEach((comp, i) => {
+      if (metaWeights[comp] !== undefined && !isNaN(Number(metaWeights[comp]))) {
+        weights[comp] = Number(metaWeights[comp]);
+      } else {
+        const base = count > 0 ? Math.floor(100 / count) : 0;
+        const rem = count > 0 ? 100 % count : 0;
+        weights[comp] = base + (i < rem ? 1 : 0);
+      }
+    });
+    return weights;
+  };
+
+  // Conocimiento State & Items (si es perfil nuevo, arranca vacío)
+  const [knowledgeItems, setKnowledgeItems] = useState<KnowledgeItemConfig[]>(() => buildKnowledgeItemsFromProfile(initialProfile));
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openSectionMenuId, setOpenSectionMenuId] = useState<string | null>(null);
   const [activeConfigItem, setActiveConfigItem] = useState<KnowledgeItemConfig | null>(null);
@@ -580,42 +684,10 @@ export const CreateProfileView: React.FC<CreateProfileViewProps> = ({
   });
 
   // Niveles de desarrollo esperados para cada competencia (1 al 10, por defecto 7)
-  const [competencyLevels, setCompetencyLevels] = useState<Record<string, number>>(() => {
-    const levels: Record<string, number> = {};
-    const rawComp = (initialProfile as any)?.competencias;
-    const metaLevels = rawComp?._metadata?.competencyLevels || {};
-    
-    (initialProfile?.selectedCompetencies || []).forEach(comp => {
-      if (metaLevels[comp]) {
-        levels[comp] = metaLevels[comp];
-      } else if (rawComp && typeof rawComp[comp] === 'number') {
-        const val = rawComp[comp];
-        levels[comp] = val > 10 ? 7 : Math.max(1, Math.min(10, val));
-      } else {
-        levels[comp] = 7;
-      }
-    });
-    return levels;
-  });
+  const [competencyLevels, setCompetencyLevels] = useState<Record<string, number>>(() => buildCompetencyLevelsFromProfile(initialProfile));
 
   // Pesos de evaluación para cada competencia (suma debe ser 100%)
-  const [competencyWeights, setCompetencyWeights] = useState<Record<string, number>>(() => {
-    const weights: Record<string, number> = {};
-    const rawComp = (initialProfile as any)?.competencias;
-    const metaWeights = rawComp?._metadata?.competencyWeights || {};
-    const comps = initialProfile?.selectedCompetencies || [];
-    const count = comps.length;
-    comps.forEach((comp, i) => {
-      if (metaWeights[comp] !== undefined) {
-        weights[comp] = metaWeights[comp];
-      } else {
-        const base = count > 0 ? Math.floor(100 / count) : 0;
-        const rem = count > 0 ? 100 % count : 0;
-        weights[comp] = base + (i < rem ? 1 : 0);
-      }
-    });
-    return weights;
-  });
+  const [competencyWeights, setCompetencyWeights] = useState<Record<string, number>>(() => buildCompetencyWeightsFromProfile(initialProfile));
 
   // Porcentaje mínimo de aprobación para la evaluación de competencias (por defecto 70%)
   const [competenciesMinApprovalScore, setCompetenciesMinApprovalScore] = useState<number>(() => {
@@ -722,20 +794,16 @@ export const CreateProfileView: React.FC<CreateProfileViewProps> = ({
       if (initialProfile.selectedCompetencies) {
         setSelectedCompetencies(initialProfile.selectedCompetencies);
       }
+      setCompetencyLevels(buildCompetencyLevelsFromProfile(initialProfile));
+      setCompetencyWeights(buildCompetencyWeightsFromProfile(initialProfile));
+      setKnowledgeItems(buildKnowledgeItemsFromProfile(initialProfile));
 
-      if (initialProfile.knowledgeQuestionnaires && initialProfile.knowledgeQuestionnaires.length > 0) {
-        const qWeight = Math.round(100 / initialProfile.knowledgeQuestionnaires.length);
-        setKnowledgeItems(initialProfile.knowledgeQuestionnaires.map((qName, idx) => ({
-          id: `k_${idx + 1}`,
-          name: qName,
-          weight: idx === initialProfile.knowledgeQuestionnaires!.length - 1 
-            ? (100 - qWeight * (initialProfile.knowledgeQuestionnaires!.length - 1)) 
-            : qWeight,
-          isConfigured: true,
-          difficulty: 'MEDIO',
-          totalQuestions: 20
-        })));
-      }
+      const rawComp = (initialProfile as any)?.competencias;
+      const metaMinC = rawComp?._metadata?.competenciesMinApprovalScore ?? rawComp?._metadata?.competenciesApprovalPercentage ?? (initialProfile as any)?.competenciesMinApprovalScore;
+      if (metaMinC != null && !isNaN(Number(metaMinC))) setCompetenciesMinApprovalScore(Number(metaMinC));
+
+      const metaMinK = rawComp?._metadata?.knowledgeMinApprovalScore ?? rawComp?._metadata?.knowledgeApprovalPercentage ?? (initialProfile as any)?.knowledgeMinApprovalScore;
+      if (metaMinK != null && !isNaN(Number(metaMinK))) setKnowledgeMinApprovalScore(Number(metaMinK));
     }
   }, [initialProfile, initialStep]);
 
@@ -1109,6 +1177,8 @@ Requisitos:
       inProgressCount: initialProfile?.inProgressCount || 0,
       difficultyLevel,
       selectedCompetencies,
+      competencyLevels,
+      competencyWeights,
       competenciesMinApprovalScore,
       knowledgeMinApprovalScore,
       knowledgeQuestionnaires: knowledgeItems.map(k => k.name),

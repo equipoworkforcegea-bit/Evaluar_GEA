@@ -20,11 +20,20 @@ import {
   BookOpen
 } from 'lucide-react';
 
+export interface ReportSectionsConfig {
+  executiveSummary: boolean;
+  competencies: boolean;
+  gaps: boolean;
+  evaluations: boolean;
+}
+
 interface EvaluarOfficialPdfReportProps {
   candidate: Candidate;
   process?: EvaluationTest;
   onClose?: () => void;
   hideSensitiveData?: boolean;
+  sections?: ReportSectionsConfig;
+  reportFormat?: 'PDF' | 'WORD';
 }
 
 const EvaluarGeaReportFooter: React.FC<{ candidateName: string; pageNumber: number; totalPages?: number }> = ({ 
@@ -61,8 +70,16 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
   candidate,
   process,
   onClose,
-  hideSensitiveData = false
+  hideSensitiveData = false,
+  sections,
+  reportFormat = 'PDF'
 }) => {
+  const activeSections: ReportSectionsConfig = sections || {
+    executiveSummary: true,
+    competencies: true,
+    gaps: true,
+    evaluations: true
+  };
   const candidateName = candidate.fullName || 'Postulante';
   const positionTitle = (process?.targetPosition || process?.title || candidate.position || 'POSTULANTE').toUpperCase();
   const evaluationDate = candidate.completedAt 
@@ -74,6 +91,8 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
   const [discResult, setDiscResult] = useState<any | null>(null);
   const [competencyResults, setCompetencyResults] = useState<any[]>([]);
   const [activeProfileCompetencies, setActiveProfileCompetencies] = useState<string[]>([]);
+  const [activeProfileCompWeights, setActiveProfileCompWeights] = useState<Record<string, number>>({});
+  const [activeProfileKnowledgeItems, setActiveProfileKnowledgeItems] = useState<Array<{ name: string; weight: number }>>([]);
 
   // Cerrar el reporte oficial al presionar la tecla ESC
   useEffect(() => {
@@ -98,6 +117,9 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
         ]);
 
         let loadedComps: string[] = [];
+        let loadedCompWeights: Record<string, number> = {};
+        let loadedKnowledgeItems: Array<{ name: string; weight: number }> = [];
+
         if (procId) {
           try {
             const { data: procRow } = await supabase
@@ -117,6 +139,17 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
               if (loadedComps.length === 0 && Array.isArray(procRow.competencias_seleccionadas)) {
                 loadedComps = procRow.competencias_seleccionadas;
               }
+              if (meta.competencyWeights && typeof meta.competencyWeights === 'object') {
+                loadedCompWeights = meta.competencyWeights;
+              }
+              if (Array.isArray(meta.knowledgeItems) && meta.knowledgeItems.length > 0) {
+                loadedKnowledgeItems = meta.knowledgeItems.map((it: any) => ({
+                  name: typeof it === 'string' ? it : (it.name || ''),
+                  weight: typeof it === 'object' && typeof it.weight === 'number' ? it.weight : 0
+                })).filter((it: any) => it.name);
+              } else if (Array.isArray(meta.knowledgeQuestionnaires) && meta.knowledgeQuestionnaires.length > 0) {
+                loadedKnowledgeItems = meta.knowledgeQuestionnaires.map((q: string) => ({ name: q, weight: 0 }));
+              }
             }
           } catch (errP) {
             console.warn('[EvaluarOfficialPdfReport] Error consultando perfil de proceso:', errP);
@@ -126,6 +159,20 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
         if (loadedComps.length === 0 && process?.selectedCompetencies && process.selectedCompetencies.length > 0) {
           loadedComps = process.selectedCompetencies;
         }
+        if (Object.keys(loadedCompWeights).length === 0 && (process as any)?.competencyWeights) {
+          loadedCompWeights = (process as any).competencyWeights;
+        }
+        if (loadedKnowledgeItems.length === 0) {
+          const procKItems = (process as any)?.knowledgeItems;
+          if (Array.isArray(procKItems) && procKItems.length > 0) {
+            loadedKnowledgeItems = procKItems.map((it: any) => ({
+              name: typeof it === 'string' ? it : (it.name || ''),
+              weight: typeof it === 'object' && typeof it.weight === 'number' ? it.weight : 0
+            })).filter((it: any) => it.name);
+          } else if (process?.knowledgeQuestionnaires && process.knowledgeQuestionnaires.length > 0) {
+            loadedKnowledgeItems = process.knowledgeQuestionnaires.map(q => ({ name: q, weight: 0 }));
+          }
+        }
 
         if (isMounted) {
           setKnowledgeResults(kList || []);
@@ -134,6 +181,8 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
           if (loadedComps.length > 0) {
             setActiveProfileCompetencies(loadedComps);
           }
+          setActiveProfileCompWeights(loadedCompWeights);
+          setActiveProfileKnowledgeItems(loadedKnowledgeItems);
         }
       } catch (err) {
         console.warn('[EvaluarOfficialPdfReport] Error cargando evaluaciones:', err);
@@ -144,31 +193,77 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
   }, [candidate.id, candidate.email, process?.id, candidate.testId]);
 
   const hasKnowledge = knowledgeResults.length > 0;
+  const hasSelectedKnowledge = activeProfileKnowledgeItems.length > 0;
   const avgKnowledgeScore20 = hasKnowledge
     ? Math.round((knowledgeResults.reduce((sum, item) => sum + (Number(item.puntaje) || 0), 0) / knowledgeResults.length) * 10) / 10
     : 0;
-  const avgKnowledgePercent = hasKnowledge ? Math.round((avgKnowledgeScore20 / 20) * 100) : 0;
+
+  // Calcular porcentaje de Conocimientos considerando TODAS las pruebas de conocimiento seleccionadas en el perfil
+  const avgKnowledgePercent = (() => {
+    if (hasSelectedKnowledge) {
+      const totalConfiguredWeight = activeProfileKnowledgeItems.reduce((acc, it) => acc + (it.weight > 0 ? it.weight : 0), 0);
+      const useWeights = totalConfiguredWeight > 0 && activeProfileKnowledgeItems.every(it => it.weight > 0);
+      let weightedSum = 0;
+      activeProfileKnowledgeItems.forEach(item => {
+        const cleanItem = item.name.trim().toLowerCase();
+        const match = knowledgeResults.find(kr => {
+          const t = String(kr.tema || '').trim().toLowerCase();
+          return t === cleanItem || t.includes(cleanItem) || cleanItem.includes(t);
+        });
+        const sc = match ? Number(match.puntaje ?? 0) : 0;
+        const mx = match ? Number(match.puntaje_maximo ?? 20) : 20;
+        const pct = match && mx > 0 ? (sc / mx) * 100 : 0;
+        weightedSum += useWeights ? pct * (item.weight / totalConfiguredWeight) : pct / activeProfileKnowledgeItems.length;
+      });
+      return Math.round(weightedSum);
+    }
+    return hasKnowledge ? Math.round((avgKnowledgeScore20 / 20) * 100) : 0;
+  })();
 
   const hasCompetencies = competencyResults.length > 0;
-  const avgCompetencyPercent = hasCompetencies
-    ? Math.round(competencyResults.reduce((sum, item) => {
-        const sc = Number(item.puntaje ?? 0);
-        const percent = item.puntajeMaximo === 20 
-          ? Math.round((sc / 20) * 100) 
-          : (item.puntajeMaximo === 10 ? Math.round(sc * 10) : Math.round(sc));
-        return sum + percent;
-      }, 0) / competencyResults.length)
-    : 0;
+  const hasSelectedCompetencies = activeProfileCompetencies.length > 0;
 
-  // 1. Puntaje General Real del Postulante: calculado ESTRICTAMENTE a partir de evaluaciones activas
+  // Calcular porcentaje de Competencias considerando TODAS las competencias seleccionadas en el perfil
+  const avgCompetencyPercent = (() => {
+    const parseCompPct = (item: any) => {
+      const sc = Number(item.puntaje ?? 0);
+      return item.puntajeMaximo === 20
+        ? (sc / 20) * 100
+        : (item.puntajeMaximo === 10 ? sc * 10 : sc);
+    };
+    if (hasSelectedCompetencies) {
+      const totalConfiguredWeight = activeProfileCompetencies.reduce((acc, c) => acc + (Number(activeProfileCompWeights[c] || 0) > 0 ? Number(activeProfileCompWeights[c]) : 0), 0);
+      const useWeights = totalConfiguredWeight > 0 && activeProfileCompetencies.every(c => Number(activeProfileCompWeights[c] || 0) > 0);
+      let weightedSum = 0;
+      activeProfileCompetencies.forEach(compName => {
+        const cleanComp = compName.trim().toLowerCase();
+        const match = competencyResults.find(r => {
+          const rName = String(r.competencia || '').trim().toLowerCase();
+          return rName === cleanComp || rName.includes(cleanComp) || cleanComp.includes(rName);
+        });
+        const pct = match ? parseCompPct(match) : 0;
+        weightedSum += useWeights
+          ? pct * (Number(activeProfileCompWeights[compName]) / totalConfiguredWeight)
+          : pct / activeProfileCompetencies.length;
+      });
+      return Math.round(weightedSum);
+    }
+    if (!hasCompetencies) return 0;
+    return Math.round(competencyResults.reduce((sum, item) => sum + parseCompPct(item), 0) / competencyResults.length);
+  })();
+
+  // 1. Puntaje General Real del Postulante: calculado ESTRICTAMENTE con TODAS las pruebas seleccionadas
   const rawStatus = String(candidate.status || '').toUpperCase();
   const isCandidateResetOrInvited = rawStatus === 'INVITADO' || rawStatus === 'INVITED' || rawStatus === 'SIN_INICIAR';
 
+  const includeKnowledgeInFinal = hasKnowledge || hasSelectedKnowledge;
+  const includeCompetenciesInFinal = hasCompetencies || hasSelectedCompetencies;
+
   const overallScore = (isCandidateResetOrInvited || (!hasKnowledge && !hasCompetencies && !discResult))
     ? 0
-    : (hasKnowledge && hasCompetencies
+    : (includeKnowledgeInFinal && includeCompetenciesInFinal
         ? Math.round((avgKnowledgePercent + avgCompetencyPercent) / 2)
-        : (hasKnowledge ? avgKnowledgePercent : (hasCompetencies ? avgCompetencyPercent : (candidate.scores?.overall || 0))));
+        : (includeKnowledgeInFinal ? avgKnowledgePercent : (includeCompetenciesInFinal ? avgCompetencyPercent : (candidate.scores?.overall || 0))));
 
   const isPending = overallScore === 0;
   const isAdecuado = overallScore >= 75;
@@ -331,6 +426,28 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
     }).join(' ');
   };
 
+  const activePageKeys: string[] = ['COVER'];
+  if (activeSections.executiveSummary) {
+    activePageKeys.push('EXEC_GENERAL', 'EXEC_DIST');
+  }
+  if (activeSections.competencies) {
+    activePageKeys.push('COMP_INTRO', 'COMP_RESULTS');
+  }
+  if (activeSections.gaps) {
+    activePageKeys.push('GAPS_RADAR');
+  }
+  if (activeSections.competencies) {
+    activePageKeys.push('COMP_DETAIL_0', 'COMP_DETAIL_1', 'COMP_DETAIL_2', 'COMP_DETAIL_3', 'COMP_DETAIL_4');
+  }
+  if (activeSections.evaluations) {
+    activePageKeys.push('EVAL_REAL', 'EVAL_SALES', 'EVAL_SER15_1', 'EVAL_SER15_2', 'EVAL_TTC');
+  }
+  if (activeSections.competencies) {
+    activePageKeys.push('COMP_INTERVIEW');
+  }
+  const totalPages = activePageKeys.length;
+  const getPageNumber = (key: string) => Math.max(1, activePageKeys.indexOf(key) + 1);
+
   const handleDownloadPdf = () => {
     const originalTitle = document.title;
     const cleanName = candidateName.replace(/[^\w\s-]/gi, '').trim().replace(/\s+/g, '_');
@@ -342,22 +459,51 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
     }, 1500);
   };
 
+  const handleDownloadWord = () => {
+    const rootEl = document.getElementById('evaluar-official-pdf-report-root');
+    if (!rootEl) return;
+    const cleanName = candidateName.replace(/[^\w\s-]/gi, '').trim().replace(/\s+/g, '_');
+    const cleanPosition = positionTitle.replace(/[^\w\s-]/gi, '').trim().replace(/\s+/g, '_');
+    const htmlContent = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Reporte ${candidateName}</title><style>body{font-family:Arial,sans-serif;color:#18181b;} table{border-collapse:collapse;width:100%;} th,td{border:1px solid #e4e4e7;padding:6px;}</style></head><body>${rootEl.innerHTML}</body></html>`;
+    const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Reporte_Oficial_Evaluar_GEA_${cleanName || 'Postulante'}_${cleanPosition || 'Evaluacion'}.doc`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return createPortal(
     <div id="evaluar-official-pdf-report-portal" className="fixed inset-0 z-[9999] overflow-y-auto bg-zinc-950/80 backdrop-blur-xs flex flex-col items-center py-6 px-2 sm:px-4 print:p-0 print:bg-white print:static print:overflow-visible">
       
       {/* Top Floating Action Bar (Hidden on print) */}
       <div className="evaluar-no-print fixed top-4 right-4 z-[210] flex items-center gap-3 print:hidden bg-zinc-900/90 text-white px-5 py-2.5 rounded-2xl border border-zinc-700 shadow-2xl backdrop-blur-md">
-        <span className="text-xs font-semibold text-zinc-300">Reporte Oficial (16 págs.)</span>
+        <span className="text-xs font-semibold text-zinc-300">Reporte Oficial ({totalPages} {totalPages === 1 ? 'pág.' : 'págs.'})</span>
         
-        <button
-          type="button"
-          onClick={handleDownloadPdf}
-          className="px-4 py-2 rounded-xl bg-[#6355DE] hover:bg-[#5244C9] text-white font-bold text-xs flex items-center gap-2 shadow-md cursor-pointer transition-all active:scale-95"
-          title="Descargar el informe oficial completo en PDF"
-        >
-          <Download className="w-4 h-4" />
-          <span>Descargar PDF</span>
-        </button>
+        {reportFormat === 'WORD' ? (
+          <button
+            type="button"
+            onClick={handleDownloadWord}
+            className="px-4 py-2 rounded-xl bg-[#6355DE] hover:bg-[#5244C9] text-white font-bold text-xs flex items-center gap-2 shadow-md cursor-pointer transition-all active:scale-95"
+            title="Descargar el informe oficial en Word (.doc)"
+          >
+            <Download className="w-4 h-4" />
+            <span>Descargar WORD</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            className="px-4 py-2 rounded-xl bg-[#6355DE] hover:bg-[#5244C9] text-white font-bold text-xs flex items-center gap-2 shadow-md cursor-pointer transition-all active:scale-95"
+            title="Descargar el informe oficial completo en PDF"
+          >
+            <Download className="w-4 h-4" />
+            <span>Descargar PDF</span>
+          </button>
+        )}
 
         {onClose && (
           <button
@@ -433,6 +579,43 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                 Finalizado: {evaluationDate}
               </div>
             </div>
+
+            {/* Puntaje Final Obtenido (Siempre visible con todas las pruebas seleccionadas en el proceso) */}
+            <div className="mt-4 p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 space-y-2.5">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-purple-200 block">
+                    Puntaje Final Obtenido
+                  </span>
+                  <span className="text-[11px] text-purple-100/80">
+                    Consolidado de todas las pruebas seleccionadas
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-3xl font-black text-white">{overallScore}%</span>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    {adecuacionText}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1 border-t border-white/15 text-[11px] text-purple-100">
+                {includeKnowledgeInFinal && (
+                  <span className="px-2.5 py-1 rounded-lg bg-white/10 font-semibold">
+                    Conocimientos: {avgKnowledgePercent}%
+                  </span>
+                )}
+                {includeCompetenciesInFinal && (
+                  <span className="px-2.5 py-1 rounded-lg bg-white/10 font-semibold">
+                    Competencias: {avgCompetencyPercent}%
+                  </span>
+                )}
+                {discResult && (
+                  <span className="px-2.5 py-1 rounded-lg bg-white/10 font-semibold">
+                    DISC: {discResult.perfil_dominante}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Footer Portada: Datos del Candidato & Banner GEA */}
@@ -469,8 +652,11 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
         </div>
 
         {/* ------------------------------------------------------------------------- */}
-        {/* PÁGINA 2: RESULTADOS GENERALES (HOJA COMPLETA)                            */}
+        {/* RESUMEN EJECUTIVO / CAP: RESULTADOS GENERALES & DISTRIBUCIÓN              */}
         {/* ------------------------------------------------------------------------- */}
+        {activeSections.executiveSummary && (
+        <>
+        {/* PÁGINA: RESULTADOS GENERALES (HOJA COMPLETA)                              */}
         <div className="evaluar-page-sheet bg-white w-[210mm] h-[296mm] p-12 flex flex-col justify-between shadow-2xl print:shadow-none mx-auto">
           
           <div className="space-y-7 pt-2">
@@ -588,14 +774,14 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
           </div>
 
-          {/* Footer Página 2 */}
-          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={2} totalPages={16} />
+          {/* Footer Página Resultados Generales */}
+          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('EXEC_GENERAL')} totalPages={totalPages} />
 
         </div>
 
 
         {/* ------------------------------------------------------------------------- */}
-        {/* PÁGINA 3: DISTRIBUCIÓN DE RESULTADOS                                      */}
+        {/* PÁGINA: DISTRIBUCIÓN DE RESULTADOS                                        */}
         {/* ------------------------------------------------------------------------- */}
         <div className="evaluar-page-sheet bg-white w-[210mm] h-[296mm] p-12 flex flex-col justify-between shadow-2xl print:shadow-none mx-auto">
           
@@ -698,14 +884,18 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
           </div>
 
-          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={3} />
+          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('EXEC_DIST')} totalPages={totalPages} />
 
         </div>
+        </>
+        )}
 
 
         {/* ------------------------------------------------------------------------- */}
-        {/* PÁGINA 4: COMPETENCIAS - INTRODUCCIÓN Y NIVELES                           */}
+        {/* COMPETENCIAS: INTRODUCCIÓN Y RESULTADO DE COMPETENCIAS                    */}
         {/* ------------------------------------------------------------------------- */}
+        {activeSections.competencies && (
+        <>
         <div className="evaluar-page-sheet bg-white w-[210mm] h-[296mm] p-12 flex flex-col justify-between shadow-2xl print:shadow-none mx-auto">
           
           <div className="space-y-6">
@@ -780,13 +970,13 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
           </div>
 
-          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={4} />
+          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('COMP_INTRO')} totalPages={totalPages} />
 
         </div>
 
 
         {/* ------------------------------------------------------------------------- */}
-        {/* PÁGINA 5: RESULTADO DE COMPETENCIAS (TABLA Y BARRAS)                      */}
+        {/* PÁGINA: RESULTADO DE COMPETENCIAS (TABLA Y BARRAS)                        */}
         {/* ------------------------------------------------------------------------- */}
         <div className="evaluar-page-sheet bg-white w-[210mm] h-[296mm] p-12 flex flex-col justify-between shadow-2xl print:shadow-none mx-auto">
           
@@ -803,22 +993,24 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                     <th className="p-2.5">Competencia</th>
                     <th className="p-2.5 text-center">Esperado</th>
                     <th className="p-2.5 text-center">Obtenido</th>
-                    <th className="p-2.5 text-center">Brecha</th>
+                    {activeSections.gaps && <th className="p-2.5 text-center">Brecha</th>}
                     <th className="p-2.5 text-right">Ajuste</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 text-[11px]">
                   {/* Categoría 1 */}
                   <tr className="bg-purple-50/40">
-                    <td colSpan={5} className="p-2 font-bold text-[#6355DE] text-xs">Competencias Comerciales</td>
+                    <td colSpan={activeSections.gaps ? 5 : 4} className="p-2 font-bold text-[#6355DE] text-xs">Competencias Comerciales</td>
                   </tr>
                   <tr>
                     <td className="p-2 pl-4 text-zinc-700">Orientación Al Cliente</td>
                     <td className="p-2 text-center font-bold text-zinc-600">6</td>
                     <td className="p-2 text-center font-bold text-zinc-900">{compClienteVal.toFixed(2)}</td>
-                    <td className={`p-2 text-center font-bold ${compClienteBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
-                      {compClienteBrecha > 0 ? `+${compClienteBrecha}` : compClienteBrecha}
-                    </td>
+                    {activeSections.gaps && (
+                      <td className={`p-2 text-center font-bold ${compClienteBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
+                        {compClienteBrecha > 0 ? `+${compClienteBrecha}` : compClienteBrecha}
+                      </td>
+                    )}
                     <td className={`p-2 text-right font-bold ${compClienteAjuste >= 70 ? 'text-emerald-600' : compClienteAjuste >= 50 ? 'text-amber-600' : 'text-rose-600'}`}>
                       {compClienteAjuste}%
                     </td>
@@ -827,9 +1019,11 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                     <td className="p-2 pl-4 text-zinc-700">Orientación Y Adaptabilidad A Las Ventas</td>
                     <td className="p-2 text-center font-bold text-zinc-600">6</td>
                     <td className="p-2 text-center font-bold text-zinc-900">{compVentasVal.toFixed(2)}</td>
-                    <td className={`p-2 text-center font-bold ${compVentasBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
-                      {compVentasBrecha > 0 ? `+${compVentasBrecha}` : compVentasBrecha}
-                    </td>
+                    {activeSections.gaps && (
+                      <td className={`p-2 text-center font-bold ${compVentasBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
+                        {compVentasBrecha > 0 ? `+${compVentasBrecha}` : compVentasBrecha}
+                      </td>
+                    )}
                     <td className={`p-2 text-right font-bold ${compVentasAjuste >= 70 ? 'text-emerald-600' : compVentasAjuste >= 50 ? 'text-amber-600' : 'text-rose-600'}`}>
                       {compVentasAjuste}%
                     </td>
@@ -837,15 +1031,17 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
                   {/* Categoría 2 */}
                   <tr className="bg-purple-50/40">
-                    <td colSpan={5} className="p-2 font-bold text-[#6355DE] text-xs">Competencias Comunicacionales</td>
+                    <td colSpan={activeSections.gaps ? 5 : 4} className="p-2 font-bold text-[#6355DE] text-xs">Competencias Comunicacionales</td>
                   </tr>
                   <tr>
                     <td className="p-2 pl-4 text-zinc-700">Comunicación Efectiva</td>
                     <td className="p-2 text-center font-bold text-zinc-600">6</td>
                     <td className="p-2 text-center font-bold text-zinc-900">{compCommsVal.toFixed(2)}</td>
-                    <td className={`p-2 text-center font-bold ${compCommsBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
-                      {compCommsBrecha > 0 ? `+${compCommsBrecha}` : compCommsBrecha}
-                    </td>
+                    {activeSections.gaps && (
+                      <td className={`p-2 text-center font-bold ${compCommsBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
+                        {compCommsBrecha > 0 ? `+${compCommsBrecha}` : compCommsBrecha}
+                      </td>
+                    )}
                     <td className={`p-2 text-right font-bold ${compCommsAjuste >= 70 ? 'text-emerald-600' : compCommsAjuste >= 50 ? 'text-amber-600' : 'text-rose-600'}`}>
                       {compCommsAjuste}%
                     </td>
@@ -853,15 +1049,17 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
                   {/* Categoría 3 */}
                   <tr className="bg-purple-50/40">
-                    <td colSpan={5} className="p-2 font-bold text-[#6355DE] text-xs">Competencias Emocionales</td>
+                    <td colSpan={activeSections.gaps ? 5 : 4} className="p-2 font-bold text-[#6355DE] text-xs">Competencias Emocionales</td>
                   </tr>
                   <tr>
                     <td className="p-2 pl-4 text-zinc-700">Temple Y Serenidad</td>
                     <td className="p-2 text-center font-bold text-zinc-600">6</td>
                     <td className="p-2 text-center font-bold text-zinc-900">{compTempleVal.toFixed(2)}</td>
-                    <td className={`p-2 text-center font-bold ${compTempleBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
-                      {compTempleBrecha > 0 ? `+${compTempleBrecha}` : compTempleBrecha}
-                    </td>
+                    {activeSections.gaps && (
+                      <td className={`p-2 text-center font-bold ${compTempleBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
+                        {compTempleBrecha > 0 ? `+${compTempleBrecha}` : compTempleBrecha}
+                      </td>
+                    )}
                     <td className={`p-2 text-right font-bold ${compTempleAjuste >= 70 ? 'text-emerald-600' : compTempleAjuste >= 50 ? 'text-amber-600' : 'text-rose-600'}`}>
                       {compTempleAjuste}%
                     </td>
@@ -869,15 +1067,17 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
                   {/* Categoría 4 */}
                   <tr className="bg-purple-50/40">
-                    <td colSpan={5} className="p-2 font-bold text-[#6355DE] text-xs">Competencias Valores</td>
+                    <td colSpan={activeSections.gaps ? 5 : 4} className="p-2 font-bold text-[#6355DE] text-xs">Competencias Valores</td>
                   </tr>
                   <tr>
                     <td className="p-2 pl-4 text-zinc-700">Integridad</td>
                     <td className="p-2 text-center font-bold text-zinc-600">6</td>
                     <td className="p-2 text-center font-bold text-zinc-900">{compIntegVal.toFixed(2)}</td>
-                    <td className={`p-2 text-center font-bold ${compIntegBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
-                      {compIntegBrecha > 0 ? `+${compIntegBrecha}` : compIntegBrecha}
-                    </td>
+                    {activeSections.gaps && (
+                      <td className={`p-2 text-center font-bold ${compIntegBrecha < 0 ? 'text-rose-600' : 'text-zinc-500'}`}>
+                        {compIntegBrecha > 0 ? `+${compIntegBrecha}` : compIntegBrecha}
+                      </td>
+                    )}
                     <td className={`p-2 text-right font-bold ${compIntegAjuste >= 70 ? 'text-emerald-600' : compIntegAjuste >= 50 ? 'text-amber-600' : 'text-rose-600'}`}>
                       {compIntegAjuste}%
                     </td>
@@ -914,14 +1114,17 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
           </div>
 
-          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={5} />
+          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('COMP_RESULTS')} totalPages={totalPages} />
 
         </div>
+        </>
+        )}
 
 
         {/* ------------------------------------------------------------------------- */}
-        {/* PÁGINA 6: VALOR OBTENIDO VS ESPERADO (RADAR / TELARAÑA SVG)               */}
+        {/* BRECHAS: VALOR OBTENIDO VS ESPERADO (RADAR / TELARAÑA SVG)                */}
         {/* ------------------------------------------------------------------------- */}
+        {activeSections.gaps && (
         <div className="evaluar-page-sheet bg-white w-[210mm] h-[296mm] p-12 flex flex-col justify-between shadow-2xl print:shadow-none mx-auto">
           
           <div className="space-y-6">
@@ -1032,17 +1235,47 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
               </svg>
             </div>
 
+            {/* Resumen tabular de brechas */}
+            <div className="overflow-hidden border border-zinc-200 rounded-xl mt-2">
+              <table className="w-full text-left text-[11px]">
+                <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-bold uppercase text-[10px]">
+                  <tr>
+                    <th className="p-2">Competencia</th>
+                    <th className="p-2 text-center">Esperado</th>
+                    <th className="p-2 text-center">Obtenido</th>
+                    <th className="p-2 text-right">Brecha</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {competenciesKeys.map((c, idx) => {
+                    const diff = Number((c.val - c.exp).toFixed(1));
+                    return (
+                      <tr key={idx}>
+                        <td className="p-2 font-medium text-zinc-700">{c.name}</td>
+                        <td className="p-2 text-center text-zinc-600">{c.exp.toFixed(1)}</td>
+                        <td className="p-2 text-center font-bold text-zinc-900">{c.val.toFixed(1)}</td>
+                        <td className={`p-2 text-right font-bold ${diff < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                          {diff > 0 ? `+${diff}` : diff}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
           </div>
 
-          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={6} />
+          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('GAPS_RADAR')} totalPages={totalPages} />
 
         </div>
+        )}
 
 
         {/* ------------------------------------------------------------------------- */}
-        {/* PÁGINAS 7 A 11: DETALLE INDIVIDUAL DE COMPETENCIAS                        */}
+        {/* COMPETENCIAS: DETALLE INDIVIDUAL DE COMPETENCIAS                          */}
         {/* ------------------------------------------------------------------------- */}
-        {[
+        {activeSections.competencies && [
           {
             category: 'Competencias Comerciales',
             title: 'Orientación Al Cliente',
@@ -1163,9 +1396,11 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                 <div className="px-3 py-1 rounded-full border border-[#6355DE] text-[#6355DE] text-[11px] font-bold">
                   Resultado: {comp.result}
                 </div>
-                <div className="px-3 py-1 rounded-full border border-zinc-300 text-zinc-600 text-[11px] font-bold">
-                  Brecha: {comp.brecha}
-                </div>
+                {activeSections.gaps && (
+                  <div className="px-3 py-1 rounded-full border border-zinc-300 text-zinc-600 text-[11px] font-bold">
+                    Brecha: {comp.brecha}
+                  </div>
+                )}
               </div>
 
               {/* Interpretación */}
@@ -1188,17 +1423,162 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
             </div>
 
-            <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={7 + idx} />
+            <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber(`COMP_DETAIL_${idx}`)} totalPages={totalPages} />
 
           </div>
         ))}
 
 
         {/* ------------------------------------------------------------------------- */}
-        {/* PÁGINAS 12 A 15: RESULTADOS POR PRUEBAS                                   */}
+        {/* EVALUACIONES: RESULTADOS POR PRUEBAS                                      */}
         {/* ------------------------------------------------------------------------- */}
-        
-        {/* Página 12: Sales Profile */}
+        {activeSections.evaluations && (
+        <>
+        {/* Página: Resumen de Evaluaciones Seleccionadas (Conocimientos, Competencias y DISC) */}
+        <div className="evaluar-page-sheet bg-white w-[210mm] h-[296mm] p-12 flex flex-col justify-between shadow-2xl print:shadow-none mx-auto">
+          <div className="space-y-6">
+            <div className="w-full py-2.5 rounded-xl bg-[#6355DE] text-white font-bold text-center text-xs tracking-wider">
+              Evaluaciones seleccionadas del proceso
+            </div>
+
+            <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/40 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 block">
+                  Puntaje Final Consolidado
+                </span>
+                <span className="text-xs text-zinc-600">
+                  Calculado considerando todas las pruebas configuradas para este proceso
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-2xl font-black text-[#6355DE]">{overallScore}%</span>
+                <span className={`block text-[10px] font-bold ${adecuacionTextColor}`}>{adecuacionText}</span>
+              </div>
+            </div>
+
+            {/* Pruebas de Conocimientos */}
+            <div className="space-y-2">
+              <h3 className="text-sm font-bold text-[#6355DE]">Evaluación de Conocimientos ({avgKnowledgePercent}%)</h3>
+              <div className="overflow-hidden border border-zinc-200 rounded-xl">
+                <table className="w-full text-left text-[11px]">
+                  <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-bold uppercase text-[10px]">
+                    <tr>
+                      <th className="p-2.5">Cuestionario</th>
+                      <th className="p-2.5 text-center">Estado</th>
+                      <th className="p-2.5 text-right">Puntaje</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100">
+                    {(activeProfileKnowledgeItems.length > 0
+                      ? activeProfileKnowledgeItems.map(it => {
+                          const match = knowledgeResults.find(kr => {
+                            const t = String(kr.tema || '').trim().toLowerCase();
+                            const n = it.name.trim().toLowerCase();
+                            return t === n || t.includes(n) || n.includes(t);
+                          });
+                          return { name: it.name, match };
+                        })
+                      : knowledgeResults.map(kr => ({ name: kr.tema || 'Cuestionario Técnico', match: kr }))
+                    ).map((row, rIdx) => {
+                      const sc = row.match ? Number(row.match.puntaje ?? 0) : null;
+                      const mx = row.match ? Number(row.match.puntaje_maximo ?? 20) : 20;
+                      const pct = sc !== null && mx > 0 ? Math.round((sc / mx) * 100) : null;
+                      return (
+                        <tr key={rIdx}>
+                          <td className="p-2.5 font-medium text-zinc-800">{row.name}</td>
+                          <td className="p-2.5 text-center">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${row.match ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                              {row.match ? 'Completado' : 'Pendiente'}
+                            </span>
+                          </td>
+                          <td className="p-2.5 text-right font-bold text-zinc-900">
+                            {row.match ? `${sc}/${mx} pts (${pct}%)` : '0%'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {activeProfileKnowledgeItems.length === 0 && knowledgeResults.length === 0 && (
+                      <tr>
+                        <td colSpan={3} className="p-3 text-center text-zinc-400">Sin pruebas de conocimiento asignadas</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Pruebas de Competencias */}
+            <div className="space-y-2">
+              <h3 className="text-sm font-bold text-[#6355DE]">Evaluación de Competencias ({avgCompetencyPercent}%)</h3>
+              <div className="overflow-hidden border border-zinc-200 rounded-xl">
+                <table className="w-full text-left text-[11px]">
+                  <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-bold uppercase text-[10px]">
+                    <tr>
+                      <th className="p-2.5">Competencia</th>
+                      <th className="p-2.5 text-center">Estado</th>
+                      <th className="p-2.5 text-right">Resultado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100">
+                    {(activeProfileCompetencies.length > 0
+                      ? activeProfileCompetencies.map(name => {
+                          const match = competencyResults.find(r => {
+                            const rn = String(r.competencia || '').trim().toLowerCase();
+                            const cn = name.trim().toLowerCase();
+                            return rn === cn || rn.includes(cn) || cn.includes(rn);
+                          });
+                          return { name, match };
+                        })
+                      : competencyResults.map(r => ({ name: r.competencia || 'Competencia', match: r }))
+                    ).map((row, rIdx) => {
+                      const sc = row.match ? Number(row.match.puntaje ?? 0) : 0;
+                      const pct = row.match
+                        ? (row.match.puntajeMaximo === 20 ? Math.round((sc / 20) * 100) : (row.match.puntajeMaximo === 10 ? Math.round(sc * 10) : Math.round(sc)))
+                        : 0;
+                      return (
+                        <tr key={rIdx}>
+                          <td className="p-2.5 font-medium text-zinc-800">{row.name}</td>
+                          <td className="p-2.5 text-center">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${row.match ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                              {row.match ? 'Completado' : 'Pendiente'}
+                            </span>
+                          </td>
+                          <td className="p-2.5 text-right font-bold text-zinc-900">
+                            {row.match ? `${pct}%` : '0%'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {activeProfileCompetencies.length === 0 && competencyResults.length === 0 && (
+                      <tr>
+                        <td colSpan={3} className="p-3 text-center text-zinc-400">Sin competencias evaluadas</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* DISC */}
+            {discResult && (
+              <div className="p-4 rounded-xl bg-lime-50 border border-lime-200 space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold text-lime-900">
+                  <span>Evaluación Conductual DISC</span>
+                  <span>{discResult.perfil_dominante}</span>
+                </div>
+                <div className="flex gap-3 text-[11px] font-semibold text-lime-800">
+                  <span>D: {discResult.conteo_d ?? 0}</span>
+                  <span>I: {discResult.conteo_i ?? 0}</span>
+                  <span>S: {discResult.conteo_s ?? 0}</span>
+                  <span>C: {discResult.conteo_c ?? 0}</span>
+                </div>
+              </div>
+            )}
+          </div>
+          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('EVAL_REAL')} totalPages={totalPages} />
+        </div>
+
+        {/* Página: Sales Profile */}
         {(() => {
           const pvScore = getSubScore(0.85, 's3');
           const pvLevel = getSubLevelInfo(pvScore);
@@ -1274,7 +1654,7 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                 </div>
               </div>
 
-              <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={12} />
+              <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('EVAL_SALES')} totalPages={totalPages} />
             </div>
           );
         })()}
@@ -1384,7 +1764,7 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
               </div>
 
-              <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={13} />
+              <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('EVAL_SER15_1')} totalPages={totalPages} />
             </div>
           );
         })()}
@@ -1472,7 +1852,7 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                 </div>
               </div>
 
-              <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={14} />
+              <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('EVAL_SER15_2')} totalPages={totalPages} />
             </div>
           );
         })()}
@@ -1557,12 +1937,15 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                 </div>
               </div>
 
-              <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={15} />
+              <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('EVAL_TTC')} totalPages={totalPages} />
             </div>
           );
         })()}
+        </>
+        )}
 
-        {/* Página 16: Preguntas sugeridas para la entrevista */}
+        {/* Página: Preguntas sugeridas para la entrevista */}
+        {activeSections.competencies && (
         <div className="evaluar-page-sheet evaluar-page-last bg-white w-[210mm] h-[296.8mm] p-12 flex flex-col justify-between shadow-2xl print:shadow-none mx-auto">
           <div className="space-y-5">
             <div className="w-full py-2.5 rounded-xl bg-[#6355DE] text-white font-bold text-center text-xs tracking-wider">
@@ -1619,8 +2002,9 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
             </div>
           </div>
 
-          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={16} />
+          <EvaluarGeaReportFooter candidateName={candidateName} pageNumber={getPageNumber('COMP_INTERVIEW')} totalPages={totalPages} />
         </div>
+        )}
 
       </div>
 

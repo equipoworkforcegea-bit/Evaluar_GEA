@@ -58,6 +58,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [analiticaMenuOpen, setAnaliticaMenuOpen] = useState(true);
+  const isReclutador = session.role === 'RECLUTADOR' || session.role === 'RECRUITER';
 
   // Iniciales del usuario
   const userInitials = (session.fullName || 'Tania León')
@@ -124,8 +125,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         </button>
       </div>
 
-      {/* 3. NOTIFICACIONES (Navegación rápida removida según solicitud) */}
       {/* 3. NOTIFICACIONES */}
+      {!isReclutador && (
       <div className={`px-3 pt-3 space-y-1 ${isCollapsed ? 'flex justify-center' : ''}`}>
         <button
           type="button"
@@ -151,6 +152,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           )}
         </button>
       </div>
+      )}
 
       {/* 4. SCROLLABLE NAVIGATION ITEMS */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4 text-xs font-medium">
@@ -213,6 +215,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           </div>
 
           {/* Perfiles */}
+          {!isReclutador && (
           <button
             type="button"
             onClick={() => onSelectTab('PERFILES')}
@@ -226,6 +229,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             <UserCheck className={`w-4 h-4 shrink-0 ${activeTab === 'PERFILES' ? 'text-white' : 'text-[#2FA58B]'}`} />
             {!isCollapsed && <span>Perfiles</span>}
           </button>
+          )}
 
           {/* Analítica (Con submenú Procesos / Etiquetas - Evaluar v4.1.2) */}
           <div>
@@ -284,6 +288,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           </button>
 
           {/* Contratados */}
+          {!isReclutador && (
           <button
             type="button"
             onClick={() => onSelectTab('CONTRATADOS')}
@@ -297,8 +302,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             <IdCard className={`w-4 h-4 shrink-0 ${activeTab === 'CONTRATADOS' ? 'text-white' : 'text-[#2FA58B]'}`} />
             {!isCollapsed && <span>Contratados</span>}
           </button>
+          )}
 
           {/* No deseados */}
+          {!isReclutador && (
           <button
             type="button"
             onClick={() => onSelectTab('NO_DESEADOS')}
@@ -312,9 +319,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             <ShieldAlert className={`w-4 h-4 shrink-0 ${activeTab === 'NO_DESEADOS' ? 'text-white' : 'text-rose-500'}`} />
             {!isCollapsed && <span>No deseados</span>}
           </button>
+          )}
 
 
           {/* Talent Pool */}
+          {!isReclutador && (
           <button
             type="button"
             onClick={() => onSelectTab('TALENT_POOL')}
@@ -328,6 +337,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             <Users className={`w-4 h-4 shrink-0 ${activeTab === 'TALENT_POOL' ? 'text-white' : 'text-[#E4572E]'}`} />
             {!isCollapsed && <span>Talent Pool</span>}
           </button>
+          )}
 
           {/* Postulantes (Lista General) */}
           <button
@@ -377,7 +387,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   {session.fullName || 'Tania León'}
                 </p>
                 <p className="text-[10px] text-[#6B7494] truncate">
-                  {session.role === 'SUPER_ADMIN' ? 'Super Administrador' : 'Líder Selección'}
+                  {session.role === 'SUPER_ADMIN'
+                    ? 'Super Administrador'
+                    : session.role === 'ADMIN'
+                      ? 'Administrador'
+                      : session.role === 'ANALISTA_RECLT'
+                        ? 'Analista de Reclutamiento'
+                        : isReclutador
+                          ? 'Reclutador'
+                          : 'Líder Selección'}
                 </p>
               </div>
             )}

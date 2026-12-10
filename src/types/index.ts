@@ -1,7 +1,7 @@
-export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'RECRUITER' | 'PSYCHOLOGIST' | 'CANDIDATE';
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'ANALISTA_RECLT' | 'RECLUTADOR' | 'RECRUITER' | 'PSYCHOLOGIST' | 'CANDIDATE';
 
 export interface AuthSession {
-  role: 'SUPER_ADMIN' | 'ADMIN' | 'RECRUITER' | 'PSYCHOLOGIST' | 'CANDIDATE';
+  role: Role;
   userId: string;
   fullName: string;
   email: string;

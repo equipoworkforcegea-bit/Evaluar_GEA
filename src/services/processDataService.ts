@@ -138,10 +138,13 @@ function mapRowToProcess(row: any): EvaluationTest {
     hiredCount: 0,
     averageScore: 0,
     selectedCompetencies: comps,
+    competencias: rawComp,
     competenciesMinApprovalScore: Number(meta.competenciesMinApprovalScore ?? meta.competenciesApprovalPercentage ?? 70),
+    knowledgeMinApprovalScore: Number(meta.knowledgeMinApprovalScore ?? meta.knowledgeApprovalPercentage ?? 70),
     knowledgeQuestionnaires,
     knowledgeItems: meta.knowledgeItems || [],
     competencyLevels: meta.competencyLevels || {},
+    competencyWeights: meta.competencyWeights || {},
     stages
   } as any;
 }
@@ -201,11 +204,15 @@ function mapRowToProfile(row: any): EvaluationTest {
     hiredCount: 0,
     averageScore: 0,
     selectedCompetencies: compKeys,
+    competencias: row.competencias,
     competenciesMinApprovalScore: Number(metadata.competenciesMinApprovalScore ?? metadata.competenciesApprovalPercentage ?? 70),
+    knowledgeMinApprovalScore: Number(metadata.knowledgeMinApprovalScore ?? metadata.knowledgeApprovalPercentage ?? 70),
+    competencyLevels: metadata.competencyLevels || {},
+    competencyWeights: metadata.competencyWeights || {},
     knowledgeQuestionnaires: parsedKnowledgeQuestionnaires,
     knowledgeItems: metadata.knowledgeItems || [],
     stages: metadata.stages || []
-  };
+  } as any;
 }
 
 export const ProcessDataService = {
@@ -221,16 +228,16 @@ export const ProcessDataService = {
 
       let mapped = data && data.length > 0 ? data.map(mapRowToProcess) : INITIAL_EVALUATION_TESTS;
 
-      // Fusionar procesos creados para disponibilidad inmediata
+      // Priorizar registros reales de Supabase y anexar solo procesos offline no sincronizados
       try {
         if (typeof window !== 'undefined') {
           const raw = localStorage.getItem('evaluar_custom_processes');
           if (raw) {
             const locals: EvaluationTest[] = JSON.parse(raw);
-            const combined = [...locals];
-            for (const m of mapped) {
-              if (!combined.some(c => c.id === m.id)) {
-                combined.push(m);
+            const combined = [...mapped];
+            for (const l of locals) {
+              if (!combined.some(m => m.id === l.id)) {
+                combined.push(l);
               }
             }
             return combined;
@@ -283,19 +290,31 @@ export const ProcessDataService = {
     try {
       const uuid = ensureUuid(profile.id);
       
+      const compLevels = (profile as any).competencyLevels || {};
+      const compWeights = (profile as any).competencyWeights || {};
+      const compMinScore = (profile as any).competenciesMinApprovalScore ?? 70;
+      const knowMinScore = (profile as any).knowledgeMinApprovalScore ?? 70;
+
       const compMap: Record<string, any> = {};
       (profile.selectedCompetencies || []).forEach(c => {
-        compMap[c] = 85;
+        compMap[c] = compLevels[c] ?? 7;
       });
 
-      // Guardar etapas, dificultad, cuestionarios y duración en _metadata dentro de competencias (jsonb)
+      // Guardar etapas, dificultad, cuestionarios, pesos, niveles y criterios en _metadata dentro de competencias (jsonb)
       compMap._metadata = {
         difficulty: profile.difficultyLevel || 'MEDIO',
         duration: profile.totalDurationMinutes || 45,
         stages: profile.stages || [],
         knowledgeQuestionnaires: profile.knowledgeQuestionnaires || [],
         knowledgeItems: (profile as any).knowledgeItems || [],
-        selectedList: profile.selectedCompetencies || []
+        selectedList: profile.selectedCompetencies || [],
+        competencyLevels: compLevels,
+        competencyWeights: compWeights,
+        competenciesMinApprovalScore: compMinScore,
+        competenciesApprovalPercentage: compMinScore,
+        knowledgeMinApprovalScore: knowMinScore,
+        knowledgeApprovalPercentage: knowMinScore,
+        launchedBy: profile.launchedBy
       };
 
       const targetPosClean = (profile.targetPosition || profile.title || 'GEN')
@@ -475,6 +494,18 @@ export const ProcessDataService = {
         console.error('[ProcessDataService] Error eliminando proceso:', error.message);
         return false;
       }
+      try {
+        if (typeof window !== 'undefined') {
+          const raw = localStorage.getItem('evaluar_custom_processes');
+          if (raw) {
+            const localList: EvaluationTest[] = JSON.parse(raw);
+            localStorage.setItem(
+              'evaluar_custom_processes',
+              JSON.stringify(localList.filter(p => p.id !== processId))
+            );
+          }
+        }
+      } catch {}
       return true;
     } catch (err) {
       console.error('[ProcessDataService] Excepción al eliminar proceso:', err);

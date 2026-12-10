@@ -1,10 +1,10 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { AuthSession } from '../../types';
+import { AuthSession, Role } from '../../types';
 
 interface ProtectedRouteProps {
   session: AuthSession | null;
-  allowedRoles?: ('SUPER_ADMIN' | 'ADMIN' | 'CANDIDATE')[];
+  allowedRoles?: Role[];
   children: React.ReactElement;
 }
 
