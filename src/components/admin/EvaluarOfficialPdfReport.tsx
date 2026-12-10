@@ -426,9 +426,9 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
     }).join(' ');
   };
 
-  const activePageKeys: string[] = ['COVER'];
+  const activePageKeys: string[] = ['COVER', 'EXEC_GENERAL'];
   if (activeSections.executiveSummary) {
-    activePageKeys.push('EXEC_GENERAL', 'EXEC_DIST');
+    activePageKeys.push('EXEC_DIST');
   }
   if (activeSections.competencies) {
     activePageKeys.push('COMP_INTRO', 'COMP_RESULTS');
@@ -579,43 +579,6 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                 Finalizado: {evaluationDate}
               </div>
             </div>
-
-            {/* Puntaje Final Obtenido (Siempre visible con todas las pruebas seleccionadas en el proceso) */}
-            <div className="mt-4 p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 space-y-2.5">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-purple-200 block">
-                    Puntaje Final Obtenido
-                  </span>
-                  <span className="text-[11px] text-purple-100/80">
-                    Consolidado de todas las pruebas seleccionadas
-                  </span>
-                </div>
-                <div className="text-right">
-                  <span className="text-3xl font-black text-white">{overallScore}%</span>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                    {adecuacionText}
-                  </span>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2 pt-1 border-t border-white/15 text-[11px] text-purple-100">
-                {includeKnowledgeInFinal && (
-                  <span className="px-2.5 py-1 rounded-lg bg-white/10 font-semibold">
-                    Conocimientos: {avgKnowledgePercent}%
-                  </span>
-                )}
-                {includeCompetenciesInFinal && (
-                  <span className="px-2.5 py-1 rounded-lg bg-white/10 font-semibold">
-                    Competencias: {avgCompetencyPercent}%
-                  </span>
-                )}
-                {discResult && (
-                  <span className="px-2.5 py-1 rounded-lg bg-white/10 font-semibold">
-                    DISC: {discResult.perfil_dominante}
-                  </span>
-                )}
-              </div>
-            </div>
           </div>
 
           {/* Footer Portada: Datos del Candidato & Banner GEA */}
@@ -652,11 +615,8 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
         </div>
 
         {/* ------------------------------------------------------------------------- */}
-        {/* RESUMEN EJECUTIVO / CAP: RESULTADOS GENERALES & DISTRIBUCIÓN              */}
+        {/* PÁGINA 2: RESULTADOS GENERALES (SIEMPRE VISIBLE CON TODAS LAS PRUEBAS)    */}
         {/* ------------------------------------------------------------------------- */}
-        {activeSections.executiveSummary && (
-        <>
-        {/* PÁGINA: RESULTADOS GENERALES (HOJA COMPLETA)                              */}
         <div className="evaluar-page-sheet bg-white w-[210mm] h-[296mm] p-12 flex flex-col justify-between shadow-2xl print:shadow-none mx-auto">
           
           <div className="space-y-7 pt-2">
@@ -712,6 +672,7 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
             {/* Barras de Componentes */}
             <div className="space-y-4 max-w-lg mx-auto w-full pt-2">
               {/* Barra Competencias */}
+              {includeCompetenciesInFinal && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-bold text-zinc-700">
                   <div className="flex items-center gap-1.5 text-zinc-600">
@@ -719,22 +680,23 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                     <span className="uppercase text-[11px] tracking-wider">Competencias Laborales</span>
                   </div>
                   <span className="font-extrabold" style={{ color: adecuacionColor }}>
-                    {hasCompetencies ? `${avgCompetencyPercent}%` : `${overallScore}%`}
+                    {avgCompetencyPercent}%
                   </span>
                 </div>
                 <div className="w-full bg-zinc-100 h-3 rounded-full overflow-hidden">
                   <div 
                     className="h-full rounded-full transition-all" 
                     style={{ 
-                      width: `${Math.min(100, Math.max(0, hasCompetencies ? avgCompetencyPercent : overallScore))}%`, 
+                      width: `${Math.min(100, Math.max(0, avgCompetencyPercent))}%`, 
                       backgroundColor: adecuacionColor 
                     }} 
                   />
                 </div>
               </div>
+              )}
 
               {/* Barra Pruebas de Conocimiento */}
-              {hasKnowledge && (
+              {includeKnowledgeInFinal && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-bold text-zinc-700">
                     <div className="flex items-center gap-1.5 text-purple-700">
@@ -742,7 +704,7 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
                       <span className="uppercase text-[11px] tracking-wider">Pruebas de Conocimiento</span>
                     </div>
                     <span className="font-extrabold text-purple-600">
-                      {avgKnowledgeScore20}/20 pts ({avgKnowledgePercent}%)
+                      {hasKnowledge ? `${avgKnowledgeScore20}/20 pts (${avgKnowledgePercent}%)` : `${avgKnowledgePercent}%`}
                     </span>
                   </div>
                   <div className="w-full bg-purple-50 h-3 rounded-full overflow-hidden">
@@ -781,8 +743,10 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
 
 
         {/* ------------------------------------------------------------------------- */}
-        {/* PÁGINA: DISTRIBUCIÓN DE RESULTADOS                                        */}
+        {/* RESUMEN EJECUTIVO / CAP: DISTRIBUCIÓN DE RESULTADOS                       */}
         {/* ------------------------------------------------------------------------- */}
+        {activeSections.executiveSummary && (
+        <>
         <div className="evaluar-page-sheet bg-white w-[210mm] h-[296mm] p-12 flex flex-col justify-between shadow-2xl print:shadow-none mx-auto">
           
           <div className="space-y-8">
