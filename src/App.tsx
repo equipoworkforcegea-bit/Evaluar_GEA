@@ -70,6 +70,7 @@ interface AdminViewProps {
   onLogout: () => void;
   onUpdateCandidate: (c: Candidate) => void;
   onAddCandidates: (c: Candidate[]) => Promise<void>;
+  onDeleteCandidate: (candidateId: string) => Promise<boolean>;
   onSwitchToCandidateView: (id?: string) => void;
 }
 
@@ -86,6 +87,7 @@ function AdminView({
   onLogout,
   onUpdateCandidate,
   onAddCandidates,
+  onDeleteCandidate,
   onSwitchToCandidateView
 }: AdminViewProps) {
   const { tab, processId } = useParams<{ tab?: string; processId?: string }>();
@@ -204,6 +206,7 @@ function AdminView({
             candidates={candidates}
             onUpdateCandidate={onUpdateCandidate}
             onAddCandidates={onAddCandidates}
+            onDeleteCandidate={onDeleteCandidate}
             onSwitchToCandidateView={onSwitchToCandidateView}
             activeTab={activeTab}
             onTabChange={handleTabChange}
@@ -546,6 +549,17 @@ export default function App() {
     CandidateDataService.updateCandidate(updated);
   };
 
+  const handleDeleteCandidate = async (candidateId: string): Promise<boolean> => {
+    const ok = await CandidateDataService.deleteCandidate(candidateId);
+    if (ok) {
+      setCandidates(prev => prev.filter(c => c.id !== candidateId));
+      if (selectedCandidateId === candidateId) {
+        setSelectedCandidateId('');
+      }
+    }
+    return ok;
+  };
+
   const handleAddCandidates = async (newCandidates: Candidate[]) => {
     try {
       const saved = await CandidateDataService.createCandidatesBatch(newCandidates);
@@ -648,6 +662,7 @@ export default function App() {
               onLogout={handleLogout}
               onUpdateCandidate={handleUpdateCandidate}
               onAddCandidates={handleAddCandidates}
+              onDeleteCandidate={handleDeleteCandidate}
               onSwitchToCandidateView={handleSwitchToCandidateView}
             />
           </ProtectedRoute>

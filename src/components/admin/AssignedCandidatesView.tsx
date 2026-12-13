@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { supabase } from '../../services/supabaseClient';
+import { CandidateDataService } from '../../services/candidateDataService';
 import { Candidate, EvaluationTest } from '../../types';
 import { 
   Search, 
@@ -20,6 +21,7 @@ interface AssignedCandidatesViewProps {
   tests: EvaluationTest[];
   onBackToProcesses?: () => void;
   onSelectCandidate?: (candidateId: string) => void;
+  onDeleteCandidate?: (candidateId: string) => Promise<boolean>;
 }
 
 interface AssignedCandidateRecord {
@@ -42,7 +44,8 @@ interface AssignedCandidateRecord {
 export const AssignedCandidatesView: React.FC<AssignedCandidatesViewProps> = ({
   tests,
   onBackToProcesses,
-  onSelectCandidate
+  onSelectCandidate,
+  onDeleteCandidate
 }) => {
   const [candidatesList, setCandidatesList] = useState<AssignedCandidateRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -184,16 +187,15 @@ export const AssignedCandidatesView: React.FC<AssignedCandidatesViewProps> = ({
   const handleConfirmDeleteCandidate = async () => {
     if (!candidateToDelete) return;
     try {
-      const { error } = await supabase
-        .from('candidatos')
-        .delete()
-        .eq('id', candidateToDelete.id);
+      const ok = onDeleteCandidate
+        ? await onDeleteCandidate(candidateToDelete.id)
+        : await CandidateDataService.deleteCandidate(candidateToDelete.id);
 
-      if (!error) {
+      if (ok) {
         setCandidatesList(prev => prev.filter(c => c.id !== candidateToDelete.id));
-        showNotification(`✓ Registro y datos del postulante ${candidateToDelete.nombre_completo} eliminados conforme a Ley N° 29733.`);
+        showNotification(`✓ Registro y datos del postulante ${candidateToDelete.nombre_completo} eliminados. Su DNI y correo han quedado libres.`);
       } else {
-        alert('Error al eliminar registro: ' + error.message);
+        alert('Error al eliminar registro en la base de datos.');
       }
     } catch (err: any) {
       alert('Error en la operación: ' + err.message);
@@ -410,10 +412,13 @@ export const AssignedCandidatesView: React.FC<AssignedCandidatesViewProps> = ({
                     </td>
 
                     {/* Acciones: Ley 29733 (Eliminar datos del postulante / Derecho de Supresión) */}
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
-                        onClick={() => setCandidateToDelete(cand)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCandidateToDelete(cand);
+                        }}
                         className="p-1.5 rounded-lg text-zinc-400 hover:text-[#E4572E] hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors"
                         title="Eliminar datos del postulante (Ley N° 29733)"
                       >

@@ -54,6 +54,7 @@ interface AdminDashboardProps {
   candidates: Candidate[];
   onUpdateCandidate: (candidate: Candidate) => void;
   onAddCandidates: (newCandidates: Candidate[]) => void;
+  onDeleteCandidate?: (candidateId: string) => Promise<boolean>;
   onSwitchToCandidateView: (candidateId?: string) => void;
   activeTab?: MainAdminTab;
   onTabChange?: (tab: MainAdminTab) => void;
@@ -70,6 +71,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   candidates,
   onUpdateCandidate,
   onAddCandidates,
+  onDeleteCandidate,
   onSwitchToCandidateView,
   activeTab: activeTabProp = 'PROCESOS',
   onTabChange,
@@ -556,6 +558,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             }}
             onSwitchToCandidateExam={onSwitchToCandidateView}
             onUpdateCandidate={onUpdateCandidate}
+            onDeleteCandidate={async (candidateId) => {
+              const ok = onDeleteCandidate
+                ? await onDeleteCandidate(candidateId)
+                : await CandidateDataService.deleteCandidate(candidateId);
+              if (ok && selectedCandidate?.id === candidateId) {
+                setSelectedCandidate(null);
+              }
+              return ok;
+            }}
           />
         ) : (
           <EvaluarProcessListView
@@ -598,6 +609,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <AssignedCandidatesView
           tests={processes}
           onBackToProcesses={() => setActiveTab('PROCESOS')}
+          onDeleteCandidate={onDeleteCandidate}
           onSelectCandidate={async (candidateId) => {
             // Buscar candidato en estado local primero
             let found = candidates.find(c => c.id === candidateId);

@@ -57,6 +57,7 @@ interface ProcessDetailControlViewProps {
   onOpenInviteModal: () => void;
   onSwitchToCandidateExam?: (candidateId: string) => void;
   onUpdateCandidate?: (candidate: Candidate) => void;
+  onDeleteCandidate?: (candidateId: string) => Promise<boolean>;
   initialTab?: ControlTab;
   session?: AuthSession;
 }
@@ -83,6 +84,7 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
   onOpenInviteModal,
   onSwitchToCandidateExam,
   onUpdateCandidate,
+  onDeleteCandidate,
   initialTab,
   session
 }) => {
@@ -106,6 +108,8 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
   const [candidateToReset, setCandidateToReset] = useState<Candidate | null>(null);
   const [isResettingExam, setIsResettingExam] = useState<boolean>(false);
   const [resettingSegment, setResettingSegment] = useState<string | null>(null);
+  const [candidateToDelete, setCandidateToDelete] = useState<Candidate | null>(null);
+  const [isDeletingCandidate, setIsDeletingCandidate] = useState<boolean>(false);
   const [loadingCandidateEvals, setLoadingCandidateEvals] = useState<boolean>(false);
   const [evalsReloadKey, setEvalsReloadKey] = useState<number>(0); // fuerza recarga tras reset
   const skipNextEvalsReload = React.useRef<boolean>(false); // evita recarga inmediata tras reset
@@ -1251,6 +1255,19 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
                                 >
                                   <RotateCw className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                                   <span>Reiniciar examen</span>
+                                </button>
+                                <div className="my-1 border-t border-[#DDE2EF]/70 dark:border-[#2A3563]/70" />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveMenuCandidateId(null);
+                                    setCandidateToDelete(c);
+                                  }}
+                                  className="w-full text-left px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+                                  title="Eliminar los datos del postulante de este proceso y liberar su DNI/correo"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                                  <span>Eliminar postulante</span>
                                 </button>
                               </div>
                             )}
@@ -2408,6 +2425,104 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
                     <span>Reiniciar todo el examen</span>
                   </>
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación: Eliminar Postulante del Proceso (Ley N° 29733) */}
+      {candidateToDelete && (
+        <div
+          onClick={() => !isDeletingCandidate && setCandidateToDelete(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in"
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-[#182044] rounded-2xl border border-[#DDE2EF] dark:border-[#2A3563] shadow-2xl p-6 space-y-4 animate-in zoom-in-95"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-200 dark:border-rose-800/50">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-[#161C3A] dark:text-white">
+                    Eliminar Postulante
+                  </h3>
+                  <p className="text-[11px] text-[#6B7494] dark:text-[#9AA5C4]">
+                    Cumplimiento Ley N° 29733 • Liberación de DNI y correo
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isDeletingCandidate}
+                onClick={() => setCandidateToDelete(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#151D3F] border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6B7494] dark:text-[#9AA5C4]">Postulante:</span>
+                <strong className="text-[#161C3A] dark:text-white truncate">{candidateToDelete.fullName}</strong>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6B7494] dark:text-[#9AA5C4]">DNI / Correo:</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300 truncate">
+                  {candidateToDelete.dni || 'S/D'} · {candidateToDelete.email}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              ¿Estás seguro de eliminar definitivamente los datos y evaluaciones de este postulante en el proceso? Al eliminarlo, su <strong>DNI y correo quedarán libres</strong> para poder volver a registrarse.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-800/80">
+              <button
+                type="button"
+                disabled={isDeletingCandidate}
+                onClick={() => setCandidateToDelete(null)}
+                className="px-4 py-2 rounded-xl border border-[#DDE2EF] dark:border-[#2A3563] text-[#6B7494] dark:text-[#9AA5C4] hover:bg-[#F8FAFC] dark:hover:bg-white/5 text-xs font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingCandidate}
+                onClick={async () => {
+                  if (!candidateToDelete || isDeletingCandidate) return;
+                  setIsDeletingCandidate(true);
+                  try {
+                    const target = candidateToDelete;
+                    const ok = onDeleteCandidate
+                      ? await onDeleteCandidate(target.id)
+                      : await CandidateDataService.deleteCandidate(target.id);
+
+                    if (ok) {
+                      setLiveCandidates(prev => prev.filter(item => item.id !== target.id));
+                      setSelectedCandidateIds(prev => {
+                        const next = new Set(prev);
+                        next.delete(target.id);
+                        return next;
+                      });
+                      setCandidateToDelete(null);
+                      showToast(`✓ Postulante ${target.fullName || target.email} eliminado. Su DNI y correo quedaron disponibles.`);
+                    } else {
+                      showToast('⚠️ No se pudo eliminar el postulante de la base de datos.');
+                    }
+                  } finally {
+                    setIsDeletingCandidate(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeletingCandidate ? 'Eliminando...' : 'Sí, Eliminar'}</span>
               </button>
             </div>
           </div>

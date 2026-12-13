@@ -935,16 +935,65 @@ export const CandidateDataService = {
   },
 
   /**
-   * Elimina un candidato en Supabase (derechos ARCO Ley N° 29733)
+   * Elimina un candidato y sus registros asociados en Supabase (derechos ARCO Ley N° 29733),
+   * liberando su DNI y correo para poder volver a registrarlos si corresponde.
    */
   async deleteCandidate(candidateId: string): Promise<boolean> {
     try {
+      // 1. Limpiar registros dependientes para evitar bloqueos por clave foránea y purgar datos
+      const dependentTables = [
+        'evaluaciones_conocimientos',
+        'evaluaciones_disc',
+        'evaluaciones_competencias',
+        'notas_candidato',
+        'notificaciones',
+        'intentos_examen'
+      ];
+
+      await Promise.allSettled(
+        dependentTables.map(table =>
+          supabase.from(table).delete().eq('candidato_id', candidateId)
+        )
+      );
+
+      // 2. Eliminar registro principal de `candidatos`
       const { error } = await supabase
         .from('candidatos')
         .delete()
         .eq('id', candidateId);
 
-      return !error;
+      if (error) {
+        console.warn('[CandidateDataService] Error al eliminar candidato:', error.message);
+        return false;
+      }
+
+      // 3. Limpiar cachés locales asociadas a ese candidato
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem(`evaluar_candidate_scores_${candidateId}`);
+          localStorage.removeItem(`evaluar_candidate_report_${candidateId}`);
+
+          const retriesRaw = localStorage.getItem('evaluar_candidate_retries');
+          if (retriesRaw) {
+            const retries = JSON.parse(retriesRaw);
+            if (candidateId in retries) {
+              delete retries[candidateId];
+              localStorage.setItem('evaluar_candidate_retries', JSON.stringify(retries));
+            }
+          }
+
+          const resetsRaw = localStorage.getItem('evaluar_active_resets');
+          if (resetsRaw) {
+            const resets = JSON.parse(resetsRaw);
+            if (candidateId in resets) {
+              delete resets[candidateId];
+              localStorage.setItem('evaluar_active_resets', JSON.stringify(resets));
+            }
+          }
+        } catch {}
+      }
+
+      return true;
     } catch {
       return false;
     }
