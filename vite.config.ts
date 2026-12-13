@@ -15,7 +15,7 @@ function devEmailPlugin() {
           req.on('end', async () => {
             try {
               const body = JSON.parse(bodyStr || '{}');
-              const { sendEmailInvitation } = await import('./api/emailHelper');
+              const { sendEmailInvitation } = await import('./api/emailHelper.ts');
               const result = await sendEmailInvitation(body);
               res.writeHead(200, { 'Content-Type': 'application/json' });
               res.end(JSON.stringify(result));

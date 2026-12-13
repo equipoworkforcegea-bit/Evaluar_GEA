@@ -1,4 +1,4 @@
-import { generateInvitationEmailHtml } from '../src/utils/emailTemplate';
+import { generateInvitationEmailHtml } from '../src/utils/emailTemplate.js';
 
 export default async function handler(req: any, res: any) {
   // Configuración de encabezados CORS para llamadas desde el navegador
