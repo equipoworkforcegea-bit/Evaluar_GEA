@@ -158,8 +158,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [summaryProcess, setSummaryProcess] = useState<EvaluationTest | null>(null);
   const [controlInitialTab, setControlInitialTab] = useState<'CANDIDATOS' | 'COMPARADOR' | 'PRESELECCIONADOS' | 'TABLERO' | 'NO_DESEADOS' | 'DASHBOARD' | 'NOTIFICACIONES'>('CANDIDATOS');
 
-  // Cargar procesos y perfiles reales desde Supabase al iniciar
+  // Cargar y mantener sincronizados procesos y perfiles reales desde Supabase
   useEffect(() => {
+    let isMounted = true;
     async function loadDataFromSupabase() {
       try {
         const [dbProcesses, dbProfiles] = await Promise.all([
@@ -167,17 +168,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           ProcessDataService.getProfiles()
         ]);
 
-        if (dbProcesses && dbProcesses.length > 0) {
-          setProcesses(dbProcesses);
-          setActiveTestId(dbProcesses[0].id);
+        if (!isMounted) return;
+
+        setProcesses(dbProcesses);
+        if (dbProcesses.length > 0) {
+          setActiveTestId(prev => prev && dbProcesses.some(p => p.id === prev) ? prev : dbProcesses[0].id);
         } else {
-          setProcesses(INITIAL_EVALUATION_TESTS);
-          if (INITIAL_EVALUATION_TESTS[0]) {
-            setActiveTestId(INITIAL_EVALUATION_TESTS[0].id);
-          }
+          setActiveTestId('');
         }
 
-        if (dbProfiles && dbProfiles.length > 0) {
+        if (dbProfiles) {
           setProfiles(dbProfiles);
         }
       } catch (err) {
@@ -185,6 +185,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
     }
     loadDataFromSupabase();
+    const interval = setInterval(loadDataFromSupabase, 10000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
   }, []);
 
   // Sincronizar proceso específico seleccionado para la vista de control (URL o interactivo)

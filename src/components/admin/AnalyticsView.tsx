@@ -88,8 +88,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           ProcessDataService.getProcesses()
         ]);
         if (!isMounted) return;
-        if (freshCands) setLiveCandidates(freshCands);
-        if (freshProcs && freshProcs.length > 0) setLiveProcesses(freshProcs);
+        if (Array.isArray(freshCands)) setLiveCandidates(freshCands);
+        if (Array.isArray(freshProcs)) setLiveProcesses(freshProcs);
       } catch (err) {
         console.warn('[AnalyticsView] Error sincronizando datos reales:', err);
       }

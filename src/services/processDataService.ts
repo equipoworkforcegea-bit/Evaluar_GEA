@@ -257,7 +257,7 @@ export const ProcessDataService = {
           .select('id, nombre_completo, rol')
       ]);
 
-      const { data } = procRes;
+      const { data, error } = procRes;
 
       const notifCreatorsMap: Record<string, string> = {};
       (notifRes.data || []).forEach((n: any) => {
@@ -280,28 +280,43 @@ export const ProcessDataService = {
         }
       });
 
-      let mapped = data && data.length > 0
-        ? data.map((row: any) => mapRowToProcess(row, notifCreatorsMap, usersMap))
-        : INITIAL_EVALUATION_TESTS;
+      // Si Supabase respondió sin error, es la única fuente de verdad (no resucitar procesos eliminados desde localStorage)
+      if (!error && Array.isArray(data)) {
+        const mapped = data.map((row: any) => mapRowToProcess(row, notifCreatorsMap, usersMap));
 
-      // Priorizar registros reales de Supabase y anexar solo procesos offline no sincronizados
+        // Limpiar cualquier proceso viejo/eliminado del caché local y conservar únicamente pendientes offline reales
+        try {
+          if (typeof window !== 'undefined') {
+            const raw = localStorage.getItem('evaluar_custom_processes');
+            if (raw) {
+              const locals: any[] = JSON.parse(raw);
+              const pendingOffline = locals.filter(
+                l => l?._offlineOnly === true && !mapped.some(m => m.id === l.id)
+              );
+              if (pendingOffline.length > 0) {
+                localStorage.setItem('evaluar_custom_processes', JSON.stringify(pendingOffline));
+                return [...mapped, ...pendingOffline];
+              }
+              localStorage.removeItem('evaluar_custom_processes');
+            }
+          }
+        } catch {}
+
+        return mapped;
+      }
+
+      // Solo usar respaldo local / plantilla si la consulta a Supabase falló por red
       try {
         if (typeof window !== 'undefined') {
           const raw = localStorage.getItem('evaluar_custom_processes');
           if (raw) {
             const locals: EvaluationTest[] = JSON.parse(raw);
-            const combined = [...mapped];
-            for (const l of locals) {
-              if (!combined.some(m => m.id === l.id)) {
-                combined.push(l);
-              }
-            }
-            return combined;
+            if (locals.length > 0) return locals;
           }
         }
       } catch {}
 
-      return mapped;
+      return INITIAL_EVALUATION_TESTS;
     } catch (err) {
       console.warn('[ProcessDataService] Excepción al cargar procesos:', err);
       try {
@@ -732,20 +747,22 @@ export const ProcessDataService = {
         } catch {}
       }
 
-      // Respaldar permanentemente en almacenamiento local para acceso inmediato
+      // Guardar respaldo de creador en localStorage (y solo guardar en evaluar_custom_processes si falló Supabase)
       try {
         if (typeof window !== 'undefined') {
-          const raw = localStorage.getItem('evaluar_custom_processes');
-          const localList: EvaluationTest[] = raw ? JSON.parse(raw) : [];
-          const updated = [{ ...process, id: uuid, launchedBy: creatorName }, ...localList.filter(p => p.id !== uuid)];
-          localStorage.setItem('evaluar_custom_processes', JSON.stringify(updated));
-
           if (creatorName && creatorName !== 'Sin asignar') {
             const rawCreators = localStorage.getItem('evaluar_process_creators') || '{}';
             const creatorsMap = JSON.parse(rawCreators);
             creatorsMap[uuid] = creatorName;
             if (payload.codigo) creatorsMap[payload.codigo] = creatorName;
             localStorage.setItem('evaluar_process_creators', JSON.stringify(creatorsMap));
+          }
+
+          if (res && res.error) {
+            const raw = localStorage.getItem('evaluar_custom_processes');
+            const localList: EvaluationTest[] = raw ? JSON.parse(raw) : [];
+            const updated = [{ ...process, id: uuid, launchedBy: creatorName, _offlineOnly: true } as any, ...localList.filter(p => p.id !== uuid)];
+            localStorage.setItem('evaluar_custom_processes', JSON.stringify(updated));
           }
         }
       } catch {}
