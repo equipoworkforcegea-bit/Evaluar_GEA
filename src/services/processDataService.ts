@@ -25,10 +25,37 @@ function ensureUuid(id?: string): string {
 }
 
 /**
- * Resuelve el nombre del creador o reclutador que lanzó el perfil o proceso
+ * Resuelve el nombre del creador o reclutador que realmente lanzó el perfil o proceso
  */
-function resolveLaunchedByName(row: any, meta?: any): string {
-  // 1. Si existe registrado en localStorage
+function resolveLaunchedByName(
+  row: any,
+  meta?: any,
+  notifCreatorsMap?: Record<string, string>,
+  usersMap?: Record<string, string>
+): string {
+  // 1. Nombre explícito en columna lanzado_por_nombre
+  if (row?.lanzado_por_nombre && String(row.lanzado_por_nombre).trim()) {
+    return String(row.lanzado_por_nombre).trim();
+  }
+
+  // 2. Columna lanzado_por (puede ser texto directo o UUID referenciando usuarios_admin)
+  if (row?.lanzado_por && String(row.lanzado_por).trim()) {
+    const rawVal = String(row.lanzado_por).trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawVal);
+    if (isUuid) {
+      if (usersMap && usersMap[rawVal]) return usersMap[rawVal];
+    } else {
+      return rawVal;
+    }
+  }
+
+  // 3. Registro persistido en tabla notificaciones (PROCESS_CREATOR) para soporte multi-dispositivo
+  if (notifCreatorsMap) {
+    if (row?.id && notifCreatorsMap[row.id]) return notifCreatorsMap[row.id];
+    if (row?.codigo && notifCreatorsMap[row.codigo]) return notifCreatorsMap[row.codigo];
+  }
+
+  // 4. Respaldo en localStorage del navegador donde se creó
   if (typeof window !== 'undefined') {
     try {
       const raw = localStorage.getItem('evaluar_process_creators');
@@ -40,25 +67,19 @@ function resolveLaunchedByName(row: any, meta?: any): string {
     } catch {}
   }
 
-  // 2. Si existe en la fila o metadata
-  if (row?.lanzado_por_nombre) return row.lanzado_por_nombre;
-  if (meta?.launchedBy && !meta.launchedBy.includes('Tania León')) return meta.launchedBy;
-  if (meta?.createdBy && !meta.createdBy.includes('Tania León')) return meta.createdBy;
+  // 5. Metadata embebida
+  if (meta?.launchedBy && String(meta.launchedBy).trim()) return String(meta.launchedBy).trim();
+  if (meta?.createdBy && String(meta.createdBy).trim()) return String(meta.createdBy).trim();
 
-  // 3. Fallback al usuario conectado actual
-  try {
-    const s = AuthStorage.getSession();
-    if (s?.fullName) {
-      const roleLabel = s.role === 'SUPER_ADMIN' ? 'Super Administrador' : s.role === 'ADMIN' ? 'Administrador' : 'Selección';
-      return `${s.fullName} (${s.position || roleLabel})`;
-    }
-  } catch {}
-
-  return 'Luis Zapata (Selección)';
+  return 'Sin asignar';
 }
 
 // Mapeo de fila Supabase `procesos_evaluacion` a `EvaluationTest`
-function mapRowToProcess(row: any): EvaluationTest {
+function mapRowToProcess(
+  row: any,
+  notifCreatorsMap?: Record<string, string>,
+  usersMap?: Record<string, string>
+): EvaluationTest {
   const perfil = row.perfiles_puesto;
   const rawComp = perfil?.competencias;
   const meta = (rawComp && typeof rawComp === 'object' && !Array.isArray(rawComp))
@@ -129,7 +150,7 @@ function mapRowToProcess(row: any): EvaluationTest {
     isActive: row.activo !== false,
     startDate: row.fecha_inicio ? new Date(row.fecha_inicio).toLocaleDateString('es-PE') : 'Hoy',
     endDate: row.fecha_fin ? new Date(row.fecha_fin).toLocaleDateString('es-PE') : '31/12/2026',
-    launchedBy: resolveLaunchedByName(row, meta),
+    launchedBy: resolveLaunchedByName(row, meta, notifCreatorsMap, usersMap),
     createdAt: row.creado_en || new Date().toISOString(),
     updatedAt: row.actualizado_en || new Date().toISOString(),
     candidateCount: 0,
@@ -221,12 +242,47 @@ export const ProcessDataService = {
    */
   async getProcesses(): Promise<EvaluationTest[]> {
     try {
-      const { data, error } = await supabase
-        .from('procesos_evaluacion')
-        .select('*, perfiles_puesto(titulo, puesto_objetivo, competencias)')
-        .order('creado_en', { ascending: false });
+      const [procRes, notifRes, usersRes] = await Promise.all([
+        supabase
+          .from('procesos_evaluacion')
+          .select('*, perfiles_puesto(titulo, puesto_objetivo, competencias)')
+          .order('creado_en', { ascending: false }),
+        supabase
+          .from('notificaciones')
+          .select('proceso_id, mensaje')
+          .eq('tipo', 'SISTEMA')
+          .eq('titulo', 'PROCESS_CREATOR'),
+        supabase
+          .from('usuarios_admin')
+          .select('id, nombre_completo, rol')
+      ]);
 
-      let mapped = data && data.length > 0 ? data.map(mapRowToProcess) : INITIAL_EVALUATION_TESTS;
+      const { data } = procRes;
+
+      const notifCreatorsMap: Record<string, string> = {};
+      (notifRes.data || []).forEach((n: any) => {
+        if (n.proceso_id && n.mensaje) {
+          notifCreatorsMap[n.proceso_id] = String(n.mensaje).trim();
+        }
+      });
+
+      const usersMap: Record<string, string> = {};
+      (usersRes.data || []).forEach((u: any) => {
+        if (u.id && u.nombre_completo) {
+          const roleName = u.rol === 'SUPER_ADMIN'
+            ? 'Super Administrador'
+            : u.rol === 'ADMIN'
+              ? 'Administrador'
+              : u.rol === 'RECLUTADOR'
+                ? 'Reclutador'
+                : 'Selección';
+          usersMap[u.id] = `${u.nombre_completo} (${roleName})`;
+        }
+      });
+
+      let mapped = data && data.length > 0
+        ? data.map((row: any) => mapRowToProcess(row, notifCreatorsMap, usersMap))
+        : INITIAL_EVALUATION_TESTS;
 
       // Priorizar registros reales de Supabase y anexar solo procesos offline no sincronizados
       try {
@@ -545,6 +601,13 @@ export const ProcessDataService = {
         }
       }
 
+      const currentSession = AuthStorage.getSession();
+      const creatorName = process.launchedBy?.trim() || (
+        currentSession?.fullName
+          ? `${currentSession.fullName}${currentSession.position ? ` (${currentSession.position})` : ''}`
+          : 'Sin asignar'
+      );
+
       let payload: any = {
         id: uuid,
         codigo: process.code || `PROC-${Date.now().toString(36).toUpperCase()}`,
@@ -557,7 +620,7 @@ export const ProcessDataService = {
         nivel_dificultad: process.difficultyLevel || 'MEDIO',
         estado: process.processStatus || 'LANZADO',
         activo: process.isActive !== false,
-        lanzado_por: null,
+        lanzado_por: creatorName,
         creado_en: new Date().toISOString(),
         actualizado_en: new Date().toISOString()
       };
@@ -595,9 +658,21 @@ export const ProcessDataService = {
         const errMsg = String(res.error.message || '').toLowerCase();
         const errCode = String(res.error.code || '');
 
-        // 1. Error de clave foránea en perfil_puesto_id (23503)
-        if (errCode === '23503' || errMsg.includes('foreign key') || errMsg.includes('perfil_puesto_id')) {
-          payload.perfil_puesto_id = null;
+        // 1. Error de clave foránea en perfil_puesto_id (23503) o sintaxis UUID en lanzado_por (22P02)
+        if (errCode === '22P02' && typeof payload.lanzado_por === 'string') {
+          const sessionUuid = currentSession?.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(currentSession.id)
+            ? currentSession.id
+            : null;
+          payload.lanzado_por = sessionUuid;
+          continue;
+        }
+
+        if (errCode === '23503') {
+          if (errMsg.includes('lanzado_por')) {
+            payload.lanzado_por = null;
+          } else {
+            payload.perfil_puesto_id = null;
+          }
           continue;
         }
 
@@ -643,19 +718,33 @@ export const ProcessDataService = {
         break;
       }
 
+      // Guardar respaldo de creador real en tabla notificaciones (multi-dispositivo, sin incrementar no leídos)
+      if (creatorName && creatorName !== 'Sin asignar') {
+        try {
+          await supabase.from('notificaciones').insert({
+            tipo: 'SISTEMA',
+            titulo: 'PROCESS_CREATOR',
+            mensaje: creatorName,
+            proceso_id: uuid,
+            leido: true,
+            creado_en: new Date().toISOString()
+          });
+        } catch {}
+      }
+
       // Respaldar permanentemente en almacenamiento local para acceso inmediato
       try {
         if (typeof window !== 'undefined') {
           const raw = localStorage.getItem('evaluar_custom_processes');
           const localList: EvaluationTest[] = raw ? JSON.parse(raw) : [];
-          const updated = [{ ...process, id: uuid }, ...localList.filter(p => p.id !== uuid)];
+          const updated = [{ ...process, id: uuid, launchedBy: creatorName }, ...localList.filter(p => p.id !== uuid)];
           localStorage.setItem('evaluar_custom_processes', JSON.stringify(updated));
 
-          if (process.launchedBy) {
+          if (creatorName && creatorName !== 'Sin asignar') {
             const rawCreators = localStorage.getItem('evaluar_process_creators') || '{}';
             const creatorsMap = JSON.parse(rawCreators);
-            creatorsMap[uuid] = process.launchedBy;
-            if (payload.codigo) creatorsMap[payload.codigo] = process.launchedBy;
+            creatorsMap[uuid] = creatorName;
+            if (payload.codigo) creatorsMap[payload.codigo] = creatorName;
             localStorage.setItem('evaluar_process_creators', JSON.stringify(creatorsMap));
           }
         }
@@ -663,10 +752,10 @@ export const ProcessDataService = {
 
       if (res && res.error) {
         console.warn('[ProcessDataService] Alerta Supabase al crear proceso (respaldo local activo):', res.error.message);
-        return { ...process, id: uuid };
+        return { ...process, id: uuid, launchedBy: creatorName };
       }
 
-      return res?.data ? mapRowToProcess(res.data) : { ...process, id: uuid };
+      return res?.data ? mapRowToProcess(res.data, { [uuid]: creatorName }) : { ...process, id: uuid, launchedBy: creatorName };
     } catch (err) {
       console.warn('[ProcessDataService] Excepción capturada en createProcess:', err);
       return { ...process, id: uuid };

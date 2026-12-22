@@ -51,6 +51,7 @@ export const NotificacionesService = {
       const { data, error } = await supabase
         .from('notificaciones')
         .select('*')
+        .neq('tipo', 'SISTEMA')
         .order('creado_en', { ascending: false })
         .limit(limit);
 
@@ -70,6 +71,7 @@ export const NotificacionesService = {
       const { count, error } = await supabase
         .from('notificaciones')
         .select('*', { count: 'exact', head: true })
+        .neq('tipo', 'SISTEMA')
         .eq('leido', false);
 
       if (error) throw error;

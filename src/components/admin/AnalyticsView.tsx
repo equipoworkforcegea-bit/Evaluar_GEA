@@ -1,13 +1,12 @@
-import React, { useState, useMemo } from 'react';
-import * as XLSX from 'xlsx';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Candidate, EvaluationTest } from '../../types';
+import { CandidateDataService } from '../../services/candidateDataService';
+import { ProcessDataService } from '../../services/processDataService';
 import {
   Rocket,
   Calendar,
-  Filter,
   Users,
   User,
-  UserCheck,
   UserX,
   Clock,
   Target,
@@ -16,13 +15,10 @@ import {
   Frown,
   Star,
   Search,
-  FileText,
   ChevronDown,
   SlidersHorizontal,
-  Sliders,
   RefreshCw,
-  IdCard,
-  PieChart as PieIcon
+  IdCard
 } from 'lucide-react';
 
 interface AnalyticsViewProps {
@@ -33,105 +29,199 @@ interface AnalyticsViewProps {
   onViewProcess?: (test: EvaluationTest) => void;
 }
 
+/** Parsea fechas ISO o DD/MM/YYYY de forma segura devolviendo timestamp en ms o null */
+function parseSafeTimestamp(raw?: string | null): number | null {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (!s || s.toLowerCase() === 'hoy') return null;
+
+  // Formato DD/MM/YYYY
+  const ddmmyyyy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (ddmmyyyy) {
+    const day = Number(ddmmyyyy[1]);
+    const month = Number(ddmmyyyy[2]) - 1;
+    const year = Number(ddmmyyyy[3]);
+    const d = new Date(year, month, day);
+    return isNaN(d.getTime()) ? null : d.getTime();
+  }
+
+  const parsed = new Date(s).getTime();
+  return isNaN(parsed) ? null : parsed;
+}
+
+/** Extrae el puntaje numérico real del candidato */
+function getCandidateScore(c: Candidate): number {
+  const fromScores = Number(c.scores?.overall || 0);
+  const fromPuntaje = Number((c as any).puntaje || 0);
+  return Math.max(fromScores, fromPuntaje);
+}
+
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   candidates,
   tests,
-  onOpenReport,
-  onSelectCandidate,
+  onOpenReport: _onOpenReport,
+  onSelectCandidate: _onSelectCandidate,
   onViewProcess
 }) => {
-  // Filter states for the top bar (exact pills from image 1)
-  const [dateRangeFilter, setDateRangeFilter] = useState<'Todos' | '7D' | '30D' | 'MES' | 'ANIO'>('Todos');
-  const [sourceFilter, setSourceFilter] = useState<string>('Todos');
+  // Estado en vivo sincronizado desde Supabase para reflejar siempre el balance real
+  const [liveCandidates, setLiveCandidates] = useState<Candidate[]>(candidates || []);
+  const [liveProcesses, setLiveProcesses] = useState<EvaluationTest[]>(tests || []);
+
+  useEffect(() => {
+    if (candidates && candidates.length > 0) {
+      setLiveCandidates(candidates);
+    }
+  }, [candidates]);
+
+  useEffect(() => {
+    if (tests && tests.length > 0) {
+      setLiveProcesses(tests);
+    }
+  }, [tests]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const syncRealData = async () => {
+      try {
+        const [freshCands, freshProcs] = await Promise.all([
+          CandidateDataService.getCandidates(),
+          ProcessDataService.getProcesses()
+        ]);
+        if (!isMounted) return;
+        if (freshCands) setLiveCandidates(freshCands);
+        if (freshProcs && freshProcs.length > 0) setLiveProcesses(freshProcs);
+      } catch (err) {
+        console.warn('[AnalyticsView] Error sincronizando datos reales:', err);
+      }
+    };
+    syncRealData();
+    const interval = setInterval(syncRealData, 6000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  // 3 filtros principales solicitados: Rango de fechas, Procesos y Quién lanzó el proceso
+  const [dateRangeFilter, setDateRangeFilter] = useState<'Todos' | '7D' | '30D' | 'MES' | 'ANIO' | 'CUSTOM'>('Todos');
+  const [customDateFrom, setCustomDateFrom] = useState<string>('');
+  const [customDateTo, setCustomDateTo] = useState<string>('');
+  const [selectedProcessFilter, setSelectedProcessFilter] = useState<string>('Todos');
   const [recruiterFilter, setRecruiterFilter] = useState<string>('Todos');
-  const [processStatusFilter, setProcessStatusFilter] = useState<string>('Todos');
-  const [productFilter, setProductFilter] = useState<string>('Todos');
   const [sortOrder, setSortOrder] = useState<'fecha' | 'nombre' | 'perfil'>('fecha');
 
-  // Search in table
+  // Search en tabla
   const [searchTerm, setSearchTerm] = useState('');
 
   // Dropdown open states
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
-  // Derived filter options from real data
+  // Cerrar dropdowns con tecla ESC
+  useEffect(() => {
+    if (!openDropdown) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenDropdown(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [openDropdown]);
+
+  // Opciones reales derivadas de los procesos cargados
+  const processOptions = useMemo(() => {
+    return [...liveProcesses].sort((a, b) => a.title.localeCompare(b.title));
+  }, [liveProcesses]);
+
   const recruiterOptions = useMemo(() => {
-    const set = new Set(tests.map(t => t.launchedBy || 'Sin asignar'));
-    return ['Todos', ...Array.from(set)];
-  }, [tests]);
+    const unique = new Set<string>();
+    liveProcesses.forEach(t => {
+      const creator = (t.launchedBy || '').trim() || 'Sin asignar';
+      unique.add(creator);
+    });
+    return ['Todos', ...Array.from(unique).sort((a, b) => a.localeCompare(b))];
+  }, [liveProcesses]);
 
   const dateRangeLabels: Record<string, string> = {
     'Todos': 'Rango de fechas',
     '7D': 'Últimos 7 días',
     '30D': 'Últimos 30 días',
     'MES': 'Este mes',
-    'ANIO': 'Este año'
+    'ANIO': 'Este año',
+    'CUSTOM': customDateFrom || customDateTo
+      ? `${customDateFrom || '...'} → ${customDateTo || '...'}`
+      : 'Personalizado'
   };
 
-  const sourceOptions = ['Todos', 'Convocatoria Directa', 'Bolsa de Empleo', 'Referidos'];
-  const productOptions = ['Todos', 'Evaluación GEA 360', 'Batería Psicotécnica', 'Casos y Competencias'];
+  const selectedProcessLabel = useMemo(() => {
+    if (selectedProcessFilter === 'Todos') return 'Procesos';
+    const found = liveProcesses.find(t => t.id === selectedProcessFilter);
+    return found ? found.title : 'Procesos';
+  }, [selectedProcessFilter, liveProcesses]);
 
-  const statusOptions = ['Todos', 'LANZADO', 'BORRADOR', 'CERRADO', 'ARCHIVADO'];
-  const statusLabels: Record<string, string> = {
-    'Todos': 'Estado', 'LANZADO': 'Lanzado', 'BORRADOR': 'Borrador',
-    'CERRADO': 'Cerrado', 'ARCHIVADO': 'Archivado'
-  };
-
-  const isAnyFilterActive = dateRangeFilter !== 'Todos' || sourceFilter !== 'Todos' || recruiterFilter !== 'Todos' || processStatusFilter !== 'Todos' || productFilter !== 'Todos';
+  const isAnyFilterActive =
+    dateRangeFilter !== 'Todos' ||
+    selectedProcessFilter !== 'Todos' ||
+    recruiterFilter !== 'Todos' ||
+    searchTerm.trim().length > 0;
 
   const resetAllFilters = () => {
     setDateRangeFilter('Todos');
-    setSourceFilter('Todos');
+    setCustomDateFrom('');
+    setCustomDateTo('');
+    setSelectedProcessFilter('Todos');
     setRecruiterFilter('Todos');
-    setProcessStatusFilter('Todos');
-    setProductFilter('Todos');
     setSearchTerm('');
     setOpenDropdown(null);
   };
 
-  // List of processes matching real Supabase data + active filters
-  const fullProcessList = useMemo(() => {
-    let list = (tests && tests.length > 0) ? [...tests] : [];
+  // Procesos reales filtrados por Rango de fechas + Proceso + Lanzado por
+  const filteredProcesses = useMemo(() => {
+    let list = [...liveProcesses];
 
-    // Filter by date range
     if (dateRangeFilter !== 'Todos') {
-      const now = new Date().getTime();
+      const now = new Date();
+      const nowMs = now.getTime();
+      const fromMs = customDateFrom ? new Date(`${customDateFrom}T00:00:00`).getTime() : null;
+      const toMs = customDateTo ? new Date(`${customDateTo}T23:59:59`).getTime() : null;
+
       list = list.filter(t => {
-        const created = new Date(t.createdAt || 0).getTime();
-        const diffDays = (now - created) / (1000 * 60 * 60 * 24);
-        if (dateRangeFilter === '7D') return diffDays <= 7;
-        if (dateRangeFilter === '30D') return diffDays <= 30;
+        const refTs = parseSafeTimestamp(t.createdAt) ?? parseSafeTimestamp(t.startDate);
+        if (refTs === null) return false;
+
+        if (dateRangeFilter === 'CUSTOM') {
+          if (fromMs !== null && refTs < fromMs) return false;
+          if (toMs !== null && refTs > toMs) return false;
+          return true;
+        }
+
+        const diffDays = (nowMs - refTs) / (1000 * 60 * 60 * 24);
+        if (dateRangeFilter === '7D') return diffDays >= 0 && diffDays <= 7;
+        if (dateRangeFilter === '30D') return diffDays >= 0 && diffDays <= 30;
+        const d = new Date(refTs);
         if (dateRangeFilter === 'MES') {
-          const d = new Date(t.createdAt || 0);
-          const n = new Date();
-          return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear();
+          return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
         }
         if (dateRangeFilter === 'ANIO') {
-          const d = new Date(t.createdAt || 0);
-          return d.getFullYear() === new Date().getFullYear();
+          return d.getFullYear() === now.getFullYear();
         }
         return true;
       });
     }
 
-    // Filter by recruiter
+    if (selectedProcessFilter !== 'Todos') {
+      list = list.filter(t => t.id === selectedProcessFilter);
+    }
+
     if (recruiterFilter !== 'Todos') {
-      list = list.filter(t => (t.launchedBy || 'Sin asignar') === recruiterFilter);
+      list = list.filter(t => ((t.launchedBy || '').trim() || 'Sin asignar') === recruiterFilter);
     }
-    // Filter by status
-    if (processStatusFilter !== 'Todos') {
-      list = list.filter(t => (t.processStatus || 'LANZADO') === processStatusFilter);
-    }
-    // Filter by product
-    if (productFilter !== 'Todos') {
-      list = list.filter(t => {
-        const titleAndPos = `${t.title} ${t.targetPosition || ''}`.toLowerCase();
-        if (productFilter === 'Batería Psicotécnica') return titleAndPos.includes('psico') || titleAndPos.includes('tecnica');
-        if (productFilter === 'Casos y Competencias') return titleAndPos.includes('caso') || titleAndPos.includes('competencia');
-        return true;
-      });
-    }
-    // Filter by search term
+
+    return list;
+  }, [liveProcesses, dateRangeFilter, customDateFrom, customDateTo, selectedProcessFilter, recruiterFilter]);
+
+  // Tabla inferior: aplica también buscador y ordenamiento
+  const fullProcessList = useMemo(() => {
+    let list = [...filteredProcesses];
+
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
       list = list.filter(t =>
@@ -140,104 +230,235 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         (t.launchedBy || '').toLowerCase().includes(q)
       );
     }
-    // Sort
-    if (sortOrder === 'nombre') list.sort((a, b) => a.title.localeCompare(b.title));
-    else if (sortOrder === 'perfil') list.sort((a, b) => (a.profileName || '').localeCompare(b.profileName || ''));
-    else list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+    if (sortOrder === 'nombre') {
+      list.sort((a, b) => a.title.localeCompare(b.title));
+    } else if (sortOrder === 'perfil') {
+      list.sort((a, b) => (a.profileName || a.targetPosition || '').localeCompare(b.profileName || b.targetPosition || ''));
+    } else {
+      list.sort((a, b) => (parseSafeTimestamp(b.createdAt) || 0) - (parseSafeTimestamp(a.createdAt) || 0));
+    }
 
     return list.map(t => ({
       test: t,
       name: t.title,
       profile: t.profileName || t.targetPosition || 'Perfil General',
-      launchedBy: t.launchedBy || 'Sin asignar'
+      launchedBy: (t.launchedBy || '').trim() || 'Sin asignar'
     }));
-  }, [tests, dateRangeFilter, recruiterFilter, processStatusFilter, productFilter, searchTerm, sortOrder]);
+  }, [filteredProcesses, searchTerm, sortOrder]);
 
-  // Métricas reales calculadas a partir de Supabase
-  const totalCandidates = candidates.length;
-  const completedCandidates = candidates.filter(c => c.status === 'SCORED' || (c.status as any) === 'EVALUADO').length;
-  const inProgressCandidates = candidates.filter(c => c.status === 'IN_PROGRESS' || (c.status as any) === 'EN_CURSO').length;
-  const invitedCandidates = candidates.filter(c => c.status === 'INVITED' || (c.status as any) === 'INVITADO').length;
-  const rejectedCandidates = candidates.filter(c => c.status === 'REJECTED' || (c.status as any) === 'RECHAZADO').length;
-  const finalistCandidates = candidates.filter(c => c.status === 'FINALIST' || (c.status as any) === 'FINALISTA').length;
+  // Candidatos reales filtrados por los procesos activos en el filtro (o todos si no hay filtro)
+  const hasProcessScopeFilter =
+    dateRangeFilter !== 'Todos' ||
+    selectedProcessFilter !== 'Todos' ||
+    recruiterFilter !== 'Todos';
+
+  const filteredCandidates = useMemo(() => {
+    if (!hasProcessScopeFilter) {
+      return liveCandidates;
+    }
+
+    const allowedKeys = new Set<string>();
+    filteredProcesses.forEach(p => {
+      if (p.id) allowedKeys.add(p.id.toLowerCase());
+      if (p.code) allowedKeys.add(p.code.toLowerCase());
+    });
+
+    if (allowedKeys.size === 0) return [];
+
+    return liveCandidates.filter(c => {
+      const tid = (c.testId || '').toLowerCase();
+      return tid !== '' && allowedKeys.has(tid);
+    });
+  }, [liveCandidates, filteredProcesses, hasProcessScopeFilter]);
+
+  // Clasificación real y mutuamente excluyente (100% consistente con EvaluarProcessListView y ProcessDetailControlView)
+  const {
+    completedList,
+    inProgressList,
+    notStartedList,
+    disqualifiedList,
+    finalistOrHiredList
+  } = useMemo(() => {
+    const disqualified: Candidate[] = [];
+    const completed: Candidate[] = [];
+    const inProgress: Candidate[] = [];
+    const notStarted: Candidate[] = [];
+    const finalistOrHired: Candidate[] = [];
+
+    filteredCandidates.forEach(c => {
+      const s = String(c.status || '').toUpperCase();
+      const stage = String(c.currentStage || '').toUpperCase();
+      const score = getCandidateScore(c);
+
+      const isDisq =
+        s === 'REJECTED' ||
+        s === 'RECHAZADO' ||
+        s === 'DESCALIFICADO' ||
+        s === 'DISQUALIFIED' ||
+        s === 'NO_DESEADO' ||
+        s === 'NO_DESEADOS';
+
+      if (isDisq) {
+        disqualified.push(c);
+        return;
+      }
+
+      const isFinStatus =
+        s === 'FINALIST' ||
+        s === 'FINALISTA' ||
+        s === 'CONTRATADO' ||
+        s === 'HIRED' ||
+        s === 'SCORED' ||
+        s === 'EVALUADO' ||
+        s === 'COMPLETADO' ||
+        s === 'FINALIZADO';
+
+      const isFin =
+        (isFinStatus && s !== 'IN_PROGRESS' && s !== 'EN_CURSO' && s !== 'EN_PROCESO') ||
+        (score > 0 && Boolean(c.completedAt));
+
+      if (isFin) {
+        completed.push(c);
+        if (s === 'FINALIST' || s === 'FINALISTA' || s === 'CONTRATADO' || s === 'HIRED') {
+          finalistOrHired.push(c);
+        }
+        return;
+      }
+
+      const isInvStatus = s === 'INVITED' || s === 'INVITADO' || s === 'SIN_INICIAR';
+      const isProg =
+        !isInvStatus && (
+          s === 'IN_PROGRESS' ||
+          s === 'EN_CURSO' ||
+          s === 'EN_PROCESO' ||
+          Boolean(c.startedAt) ||
+          Boolean((c as any).iniciado_en) ||
+          score > 0 ||
+          stage.includes('ETAPA_2') ||
+          stage.includes('STAGE_2') ||
+          stage.includes('ETAPA_3') ||
+          stage.includes('STAGE_3')
+        );
+
+      if (isProg) {
+        inProgress.push(c);
+      } else {
+        notStarted.push(c);
+      }
+    });
+
+    return {
+      completedList: completed,
+      inProgressList: inProgress,
+      notStartedList: notStarted,
+      disqualifiedList: disqualified,
+      finalistOrHiredList: finalistOrHired
+    };
+  }, [filteredCandidates]);
+
+  const totalCandidates = filteredCandidates.length;
+  const completedCandidates = completedList.length;
+  const inProgressCandidates = inProgressList.length;
+  const invitedCandidates = notStartedList.length;
+  const rejectedCandidates = disqualifiedList.length;
+  const finalistCandidates = finalistOrHiredList.length;
 
   const completedPct = totalCandidates > 0 ? Math.round((completedCandidates / totalCandidates) * 100) : 0;
   const inProgressPct = totalCandidates > 0 ? Math.round((inProgressCandidates / totalCandidates) * 100) : 0;
   const invitedPct = totalCandidates > 0 ? Math.round((invitedCandidates / totalCandidates) * 100) : 0;
-  const managedRate = totalCandidates > 0 ? ((totalCandidates - invitedCandidates) / totalCandidates * 100).toFixed(1).replace('.', ',') : '0,0';
-  const launchedProcessesCount = tests.filter(t => (t.processStatus || 'LANZADO') === 'LANZADO').length;
-  const closedProcessesCount = tests.filter(t => t.processStatus === 'CERRADO').length;
-  const draftProcessesCount = tests.filter(t => t.processStatus === 'BORRADOR').length;
-  const archivedProcessesCount = tests.filter(t => t.processStatus === 'ARCHIVADO').length;
+  const rejectedPct = totalCandidates > 0 ? Math.round((rejectedCandidates / totalCandidates) * 100) : 0;
+  const managedRate = totalCandidates > 0
+    ? (((totalCandidates - invitedCandidates) / totalCandidates) * 100).toFixed(1).replace('.', ',')
+    : '0,0';
 
-  // Reacciones: derivadas de candidatos con estado especial
-  const desiredCount = finalistCandidates;  // FINALISTA = deseado
-  const undecidedCount = completedCandidates > finalistCandidates ? completedCandidates - finalistCandidates : 0;
+  const launchedProcessesCount = filteredProcesses.filter(t => {
+    const st = (t.processStatus || 'LANZADO').toUpperCase();
+    return st === 'LANZADO' || st === 'EN_PROCESO';
+  }).length;
+  const closedProcessesCount = filteredProcesses.filter(t => (t.processStatus || '').toUpperCase() === 'CERRADO').length;
+  const draftProcessesCount = filteredProcesses.filter(t => (t.processStatus || '').toUpperCase() === 'BORRADOR').length;
+  const archivedProcessesCount = filteredProcesses.filter(t => (t.processStatus || '').toUpperCase() === 'ARCHIVADO').length;
+
+  // Reacciones: calculadas exclusivamente con datos reales del filtro activo
+  const desiredCount = finalistCandidates;
+  const undecidedCount = Math.max(0, completedCandidates - finalistCandidates);
   const undesiredCount = rejectedCandidates;
   const totalReactions = desiredCount + undecidedCount + undesiredCount;
 
-  // NPS: calculado desde puntajes de candidatos completados
-  const scoredCandidates = candidates.filter(c => c.status === 'SCORED' || c.status === 'FINALIST' || (c.status as any) === 'EVALUADO' || (c.status as any) === 'FINALISTA');
-  const promotores = scoredCandidates.filter(c => (c.scores?.overall || 0) >= 85).length;
-  const neutros = scoredCandidates.filter(c => { const s = c.scores?.overall || 0; return s >= 70 && s < 85; }).length;
-  const detractores = scoredCandidates.filter(c => (c.scores?.overall || 0) < 70).length;
+  // NPS: calculado exclusivamente sobre candidatos evaluados/finalizados con puntaje real obtenido
+  const scoredCandidates = completedList.filter(c => getCandidateScore(c) > 0);
+  const promotores = scoredCandidates.filter(c => getCandidateScore(c) >= 85).length;
+  const neutros = scoredCandidates.filter(c => {
+    const s = getCandidateScore(c);
+    return s >= 70 && s < 85;
+  }).length;
+  const detractores = scoredCandidates.filter(c => getCandidateScore(c) < 70).length;
   const npsTotal = promotores + neutros + detractores;
   const npsScore = npsTotal > 0 ? Math.round(((promotores - detractores) / npsTotal) * 100) : 0;
   const npsPromoterPct = npsTotal > 0 ? Math.round((promotores / npsTotal) * 100) : 0;
   const npsNeutralPct = npsTotal > 0 ? Math.round((neutros / npsTotal) * 100) : 0;
-  const npsDetractorPct = npsTotal > 0 ? 100 - npsPromoterPct - npsNeutralPct : 0;
+  const npsDetractorPct = npsTotal > 0 ? Math.max(0, 100 - npsPromoterPct - npsNeutralPct) : 0;
 
-  // Lanzado por: agrupar procesos por responsable
-  const launchedByMap = tests.reduce((acc: Record<string, number>, t) => {
-    const who = (t.launchedBy || 'Sin asignar').split(' ').slice(0, 2).join(' ').toUpperCase();
-    acc[who] = (acc[who] || 0) + 1;
-    return acc;
-  }, {});
-  const launchedByEntries = Object.entries(launchedByMap).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  // Lanzado por: agrupar procesos filtrados por quién realmente los lanzó
+  const launchedByEntries = useMemo(() => {
+    const map: Record<string, number> = {};
+    filteredProcesses.forEach(t => {
+      const who = ((t.launchedBy || '').trim() || 'Sin asignar').toUpperCase();
+      map[who] = (map[who] || 0) + 1;
+    });
+    return Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  }, [filteredProcesses]);
+
   const maxLaunched = launchedByEntries.length > 0 ? launchedByEntries[0][1] : 1;
-  const BAR_COLORS = ['#F28C28', '#2F5BA8', '#2FA58B', '#E4572E', '#9B5DE5'];
+  const BAR_COLORS = ['#F28C28', '#2F5BA8', '#2FA58B', '#E4572E', '#9B5DE5', '#0EA5E9'];
 
-  // Estados del donut: proporciones reales
-  const totalProcesses = tests.length || 1;
+  // Estados del donut: proporciones reales sobre procesos filtrados
+  const totalProcesses = filteredProcesses.length || 1;
   const launchedPct = Math.round((launchedProcessesCount / totalProcesses) * 100);
   const closedPct = Math.round((closedProcessesCount / totalProcesses) * 100);
   const draftPct = Math.round((draftProcessesCount / totalProcesses) * 100);
 
-  // Cobertura calculada a partir de los procesos
+  // Cobertura calculada con días reales transcurridos (evita fechas DD/MM/YYYY inválidas o futuras)
   const coverageData = useMemo(() => {
-    if (!tests || tests.length === 0) return { avg: 0, min: 0, max: 0 };
+    if (filteredProcesses.length === 0) return { avg: 0, min: 0, max: 0 };
     const now = Date.now();
-    const daysList = tests.map(t => {
-      const start = new Date(t.createdAt || t.startDate || now).getTime();
-      const end = t.endDate ? new Date(t.endDate).getTime() : (t.processStatus === 'CERRADO' ? new Date(t.updatedAt || now).getTime() : now);
-      const diff = Math.max(0, Math.round((end - start) / (1000 * 60 * 60 * 24)));
-      return diff;
-    }).filter(d => !isNaN(d));
+    const daysList = filteredProcesses.map(t => {
+      const start = parseSafeTimestamp(t.createdAt) ?? parseSafeTimestamp(t.startDate);
+      if (start === null) return null;
+      const isClosed = (t.processStatus || '').toUpperCase() === 'CERRADO';
+      const parsedEnd = parseSafeTimestamp(t.endDate);
+      const parsedUpdated = parseSafeTimestamp(t.updatedAt);
+      const endRef = isClosed
+        ? (parsedUpdated ?? parsedEnd ?? now)
+        : (parsedEnd && parsedEnd < now ? parsedEnd : now);
+      return Math.max(0, Math.round((endRef - start) / (1000 * 60 * 60 * 24)));
+    }).filter((d): d is number => d !== null && !isNaN(d));
 
     if (daysList.length === 0) return { avg: 0, min: 0, max: 0 };
     const avg = Math.round(daysList.reduce((a, b) => a + b, 0) / daysList.length);
     const min = Math.min(...daysList);
     const max = Math.max(...daysList);
     return { avg, min, max };
-  }, [tests]);
+  }, [filteredProcesses]);
 
-  // Velocidad de contratación calculada a partir de los candidatos
+  // Velocidad de contratación calculada únicamente sobre candidatos realmente finalizados con fecha completado_en
   const hiringSpeedData = useMemo(() => {
-    const relevant = candidates.filter(c => c.completedAt || c.status === 'FINALIST' || c.status === 'SCORED');
+    const relevant = completedList.filter(c => Boolean(c.completedAt) && Boolean(c.invitedAt));
     if (relevant.length === 0) return { avg: 0, min: 0, max: 0 };
     const daysList = relevant.map(c => {
-      const invited = new Date(c.invitedAt || 0).getTime();
-      const completed = new Date(c.completedAt || c.startedAt || Date.now()).getTime();
-      const diff = Math.max(0, Math.round((completed - invited) / (1000 * 60 * 60 * 24)));
-      return diff;
-    }).filter(d => !isNaN(d));
+      const invited = parseSafeTimestamp(c.invitedAt);
+      const completed = parseSafeTimestamp(c.completedAt);
+      if (invited === null || completed === null) return null;
+      return Math.max(0, Math.round((completed - invited) / (1000 * 60 * 60 * 24)));
+    }).filter((d): d is number => d !== null && !isNaN(d));
 
     if (daysList.length === 0) return { avg: 0, min: 0, max: 0 };
     const avg = Math.round(daysList.reduce((a, b) => a + b, 0) / daysList.length);
     const min = Math.min(...daysList);
     const max = Math.max(...daysList);
     return { avg, min, max };
-  }, [candidates]);
+  }, [completedList]);
 
   return (
     <div className="font-sans text-[#161C3A] dark:text-[#F0F4FF] animate-in fade-in">
@@ -256,7 +477,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             Este resumen gráfico muestra información clave sobre el estado y origen de los procesos, incluyendo quién los lanzó y la cobertura restante.
           </p>
 
-          {/* Filter Pills - matches image 1 exactly, all fully functional */}
+          {/* Filtros reales: Rango de fechas, Procesos y Quién realmente lanzó el proceso */}
           <div className="flex flex-wrap items-center gap-2 pt-1 pb-1" onClick={(e) => { if ((e.target as HTMLElement).closest('[data-dropdown]') === null) setOpenDropdown(null); }}>
 
             {/* 1. Rango de fechas */}
@@ -269,59 +490,108 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     : 'border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] text-[#6B7494] dark:text-[#9AA5C4] hover:border-[#2F5BA8]/40'
                   }`}
               >
-                <Calendar className="w-3.5 h-3.5" />
-                <span>{dateRangeLabels[dateRangeFilter]}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${openDropdown === 'dateRange' ? 'rotate-180' : ''}`} />
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate max-w-[190px]">{dateRangeLabels[dateRangeFilter]}</span>
+                <ChevronDown className={`w-3 h-3 shrink-0 transition-transform ${openDropdown === 'dateRange' ? 'rotate-180' : ''}`} />
               </button>
               {openDropdown === 'dateRange' && (
-                <div className="absolute top-full left-0 mt-1.5 z-30 bg-white dark:bg-[#182044] border border-[#DDE2EF] dark:border-[#2A3563] rounded-xl shadow-xl min-w-[180px] py-1 overflow-hidden">
+                <div className="absolute top-full left-0 mt-1.5 z-30 bg-white dark:bg-[#182044] border border-[#DDE2EF] dark:border-[#2A3563] rounded-xl shadow-xl min-w-[235px] py-1.5 overflow-hidden">
                   {(['Todos', '7D', '30D', 'MES', 'ANIO'] as const).map(opt => (
                     <button
                       key={opt}
                       type="button"
-                      onClick={() => { setDateRangeFilter(opt); setOpenDropdown(null); }}
-                      className={`w-full text-left px-3.5 py-2 text-xs hover:bg-[#2F5BA8]/8 transition-colors ${dateRangeFilter === opt ? 'font-bold text-[#2F5BA8] bg-[#2F5BA8]/6' : 'text-[#161C3A] dark:text-[#D0D8F0]'
+                      onClick={() => {
+                        setDateRangeFilter(opt);
+                        if (opt !== 'Todos') {
+                          setCustomDateFrom('');
+                          setCustomDateTo('');
+                        }
+                        setOpenDropdown(null);
+                      }}
+                      className={`w-full text-left px-3.5 py-2 text-xs hover:bg-[#2F5BA8]/8 transition-colors cursor-pointer ${dateRangeFilter === opt ? 'font-bold text-[#2F5BA8] bg-[#2F5BA8]/6' : 'text-[#161C3A] dark:text-[#D0D8F0]'
                         }`}
                     >
                       {opt === 'Todos' ? 'Todos los rangos' : dateRangeLabels[opt]}
                     </button>
                   ))}
+
+                  {/* Rango personalizado Desde - Hasta */}
+                  <div className="border-t border-[#DDE2EF] dark:border-[#2A3563] mt-1 pt-2 px-3 pb-1.5 space-y-2">
+                    <span className="text-[10px] font-bold text-[#6B7494] uppercase tracking-wider block">
+                      Rango personalizado
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <label className="text-[10px] text-[#6B7494] block mb-0.5">Desde</label>
+                        <input
+                          type="date"
+                          value={customDateFrom}
+                          onChange={(e) => {
+                            setCustomDateFrom(e.target.value);
+                            setDateRangeFilter('CUSTOM');
+                          }}
+                          className="w-full px-1.5 py-1 text-[11px] rounded-lg border border-[#DDE2EF] dark:border-[#2A3563] bg-[#F8FAFC] dark:bg-[#151D3F] text-[#161C3A] dark:text-white outline-none focus:border-[#2F5BA8]"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-[#6B7494] block mb-0.5">Hasta</label>
+                        <input
+                          type="date"
+                          value={customDateTo}
+                          onChange={(e) => {
+                            setCustomDateTo(e.target.value);
+                            setDateRangeFilter('CUSTOM');
+                          }}
+                          className="w-full px-1.5 py-1 text-[11px] rounded-lg border border-[#DDE2EF] dark:border-[#2A3563] bg-[#F8FAFC] dark:bg-[#151D3F] text-[#161C3A] dark:text-white outline-none focus:border-[#2F5BA8]"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* 2. Fuente de candidaturas */}
+            {/* 2. Procesos */}
             <div className="relative" data-dropdown>
               <button
                 type="button"
-                onClick={() => setOpenDropdown(openDropdown === 'source' ? null : 'source')}
-                className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all ${sourceFilter !== 'Todos'
+                onClick={() => setOpenDropdown(openDropdown === 'process' ? null : 'process')}
+                className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all ${selectedProcessFilter !== 'Todos'
                     ? 'border-[#2F5BA8] bg-[#2F5BA8]/10 text-[#2F5BA8] dark:text-[#5B8AE0]'
                     : 'border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] text-[#6B7494] dark:text-[#9AA5C4] hover:border-[#2F5BA8]/40'
                   }`}
               >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>{sourceFilter === 'Todos' ? 'Fuente de candidaturas' : sourceFilter}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${openDropdown === 'source' ? 'rotate-180' : ''}`} />
+                <Rocket className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate max-w-[200px]">{selectedProcessLabel}</span>
+                <ChevronDown className={`w-3 h-3 shrink-0 transition-transform ${openDropdown === 'process' ? 'rotate-180' : ''}`} />
               </button>
-              {openDropdown === 'source' && (
-                <div className="absolute top-full left-0 mt-1.5 z-30 bg-white dark:bg-[#182044] border border-[#DDE2EF] dark:border-[#2A3563] rounded-xl shadow-xl min-w-[200px] py-1 overflow-hidden">
-                  {sourceOptions.map(opt => (
+              {openDropdown === 'process' && (
+                <div className="absolute top-full left-0 mt-1.5 z-30 bg-white dark:bg-[#182044] border border-[#DDE2EF] dark:border-[#2A3563] rounded-xl shadow-xl min-w-[240px] max-w-[300px] max-h-64 overflow-y-auto py-1">
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedProcessFilter('Todos'); setOpenDropdown(null); }}
+                    className={`w-full text-left px-3.5 py-2 text-xs hover:bg-[#2F5BA8]/8 transition-colors cursor-pointer ${selectedProcessFilter === 'Todos' ? 'font-bold text-[#2F5BA8] bg-[#2F5BA8]/6' : 'text-[#161C3A] dark:text-[#D0D8F0]'
+                      }`}
+                  >
+                    Todos los procesos ({liveProcesses.length})
+                  </button>
+                  {processOptions.map(proc => (
                     <button
-                      key={opt}
+                      key={proc.id}
                       type="button"
-                      onClick={() => { setSourceFilter(opt); setOpenDropdown(null); }}
-                      className={`w-full text-left px-3.5 py-2 text-xs hover:bg-[#2F5BA8]/8 transition-colors ${sourceFilter === opt ? 'font-bold text-[#2F5BA8] bg-[#2F5BA8]/6' : 'text-[#161C3A] dark:text-[#D0D8F0]'
+                      onClick={() => { setSelectedProcessFilter(proc.id); setOpenDropdown(null); }}
+                      className={`w-full text-left px-3.5 py-2 text-xs hover:bg-[#2F5BA8]/8 transition-colors cursor-pointer truncate ${selectedProcessFilter === proc.id ? 'font-bold text-[#2F5BA8] bg-[#2F5BA8]/6' : 'text-[#161C3A] dark:text-[#D0D8F0]'
                         }`}
+                      title={proc.title}
                     >
-                      {opt === 'Todos' ? 'Todas las fuentes' : opt}
+                      {proc.title}
                     </button>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* 3. Lanzado por */}
+            {/* 3. Quién realmente lanzó el proceso */}
             <div className="relative" data-dropdown>
               <button
                 type="button"
@@ -331,90 +601,29 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     : 'border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] text-[#6B7494] dark:text-[#9AA5C4] hover:border-[#2F5BA8]/40'
                   }`}
               >
-                <User className="w-3.5 h-3.5" />
-                <span>{recruiterFilter === 'Todos' ? 'Lanzado por' : recruiterFilter}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${openDropdown === 'recruiter' ? 'rotate-180' : ''}`} />
+                <User className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate max-w-[200px]">{recruiterFilter === 'Todos' ? 'Lanzado por' : recruiterFilter}</span>
+                <ChevronDown className={`w-3 h-3 shrink-0 transition-transform ${openDropdown === 'recruiter' ? 'rotate-180' : ''}`} />
               </button>
               {openDropdown === 'recruiter' && (
-                <div className="absolute top-full left-0 mt-1.5 z-30 bg-white dark:bg-[#182044] border border-[#DDE2EF] dark:border-[#2A3563] rounded-xl shadow-xl min-w-[200px] py-1 overflow-hidden">
+                <div className="absolute top-full left-0 mt-1.5 z-30 bg-white dark:bg-[#182044] border border-[#DDE2EF] dark:border-[#2A3563] rounded-xl shadow-xl min-w-[220px] max-w-[300px] max-h-64 overflow-y-auto py-1">
                   {recruiterOptions.map(opt => (
                     <button
                       key={opt}
                       type="button"
                       onClick={() => { setRecruiterFilter(opt); setOpenDropdown(null); }}
-                      className={`w-full text-left px-3.5 py-2 text-xs hover:bg-[#2F5BA8]/8 transition-colors ${recruiterFilter === opt ? 'font-bold text-[#2F5BA8] bg-[#2F5BA8]/6' : 'text-[#161C3A] dark:text-[#D0D8F0]'
+                      className={`w-full text-left px-3.5 py-2 text-xs hover:bg-[#2F5BA8]/8 transition-colors cursor-pointer truncate ${recruiterFilter === opt ? 'font-bold text-[#2F5BA8] bg-[#2F5BA8]/6' : 'text-[#161C3A] dark:text-[#D0D8F0]'
                         }`}
+                      title={opt}
                     >
-                      {opt === 'Todos' ? 'Todos los reclutadores' : opt}
+                      {opt === 'Todos' ? 'Todos los responsables' : opt}
                     </button>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* 4. Estado */}
-            <div className="relative" data-dropdown>
-              <button
-                type="button"
-                onClick={() => setOpenDropdown(openDropdown === 'status' ? null : 'status')}
-                className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all ${processStatusFilter !== 'Todos'
-                    ? 'border-[#2F5BA8] bg-[#2F5BA8]/10 text-[#2F5BA8] dark:text-[#5B8AE0]'
-                    : 'border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] text-[#6B7494] dark:text-[#9AA5C4] hover:border-[#2F5BA8]/40'
-                  }`}
-              >
-                <PieIcon className="w-3.5 h-3.5" />
-                <span>{processStatusFilter === 'Todos' ? 'Estado' : statusLabels[processStatusFilter]}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${openDropdown === 'status' ? 'rotate-180' : ''}`} />
-              </button>
-              {openDropdown === 'status' && (
-                <div className="absolute top-full left-0 mt-1.5 z-30 bg-white dark:bg-[#182044] border border-[#DDE2EF] dark:border-[#2A3563] rounded-xl shadow-xl min-w-[160px] py-1 overflow-hidden">
-                  {statusOptions.map(opt => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => { setProcessStatusFilter(opt); setOpenDropdown(null); }}
-                      className={`w-full text-left px-3.5 py-2 text-xs hover:bg-[#2F5BA8]/8 transition-colors ${processStatusFilter === opt ? 'font-bold text-[#2F5BA8] bg-[#2F5BA8]/6' : 'text-[#161C3A] dark:text-[#D0D8F0]'
-                        }`}
-                    >
-                      {opt === 'Todos' ? 'Todos los estados' : statusLabels[opt]}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* 5. Producto */}
-            <div className="relative" data-dropdown>
-              <button
-                type="button"
-                onClick={() => setOpenDropdown(openDropdown === 'product' ? null : 'product')}
-                className={`px-3.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all ${productFilter !== 'Todos'
-                    ? 'border-[#2F5BA8] bg-[#2F5BA8]/10 text-[#2F5BA8] dark:text-[#5B8AE0]'
-                    : 'border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] text-[#6B7494] dark:text-[#9AA5C4] hover:border-[#2F5BA8]/40'
-                  }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>{productFilter === 'Todos' ? 'Producto' : productFilter}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${openDropdown === 'product' ? 'rotate-180' : ''}`} />
-              </button>
-              {openDropdown === 'product' && (
-                <div className="absolute top-full left-0 mt-1.5 z-30 bg-white dark:bg-[#182044] border border-[#DDE2EF] dark:border-[#2A3563] rounded-xl shadow-xl min-w-[200px] py-1 overflow-hidden">
-                  {productOptions.map(opt => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => { setProductFilter(opt); setOpenDropdown(null); }}
-                      className={`w-full text-left px-3.5 py-2 text-xs hover:bg-[#2F5BA8]/8 transition-colors ${productFilter === opt ? 'font-bold text-[#2F5BA8] bg-[#2F5BA8]/6' : 'text-[#161C3A] dark:text-[#D0D8F0]'
-                        }`}
-                    >
-                      {opt === 'Todos' ? 'Todos los productos' : opt}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* 6. Red/Coral reset icon button */}
+            {/* 4. Reset filtros */}
             <button
               type="button"
               onClick={resetAllFilters}
@@ -490,7 +699,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               </div>
               <div className="flex items-baseline gap-1">
                 <span className="text-xl sm:text-2xl font-bold text-[#E4572E]">{rejectedCandidates}</span>
-                <span className="text-[10px] text-[#6B7494]">0%</span>
+                <span className="text-[10px] text-[#6B7494]">{rejectedPct}%</span>
               </div>
             </div>
 
@@ -543,7 +752,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               <IdCard className="w-4 h-4 text-[#6B7494]" />
             </div>
             <div className="text-2xl sm:text-3xl font-bold text-[#1F2A5E] dark:text-white">
-              {candidates.filter(c => c.status === 'FINALIST').length}
+              {finalistCandidates}
             </div>
           </div>
 
@@ -565,7 +774,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
               {/* Deseado */}
               <div className="p-3 rounded-xl bg-[#2FA58B]/10 border border-[#2FA58B]/20">
                 <div className="flex items-center gap-1.5 text-[#2FA58B] text-xs font-medium">
@@ -801,7 +1010,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
             <div className="flex items-center justify-center gap-2 text-xs text-[#6B7494] pt-1 border-t border-[#DDE2EF] dark:border-[#2A3563]">
               <span className="w-2 h-2 rounded-full bg-[#2F5BA8]" />
-              <span>Agregado Manual</span>
+              <span>Agregado Manual ({totalCandidates})</span>
             </div>
           </div>
 
@@ -821,7 +1030,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             {launchedByEntries.length === 0 ? (
               <div className="h-44 flex items-center justify-center text-xs text-[#6B7494]">Sin datos disponibles</div>
             ) : (
-              <div className="h-44 flex items-end gap-8 px-6 pb-2 border-b border-l border-[#DDE2EF] dark:border-[#2A3563] relative">
+              <div className="h-44 flex items-end gap-4 sm:gap-8 px-6 pb-2 ml-4 border-b border-l border-[#DDE2EF] dark:border-[#2A3563] relative overflow-x-auto">
                 {/* Y Axis */}
                 <div className="absolute left-[-28px] top-0 bottom-0 flex flex-col justify-between text-[10px] text-[#6B7494] font-mono">
                   <span>{maxLaunched}</span>
@@ -832,17 +1041,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 </div>
 
                 {launchedByEntries.map(([name, count], i) => (
-                  <div key={name} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                  <div key={name} className="flex-1 min-w-[64px] flex flex-col items-center gap-1.5 h-full justify-end">
                     <span className="text-[10px] font-bold text-[#1F2A5E] dark:text-white">{count}</span>
                     <div
-                      className="w-14 rounded-t-lg transition-all"
+                      className="w-12 sm:w-14 rounded-t-lg transition-all"
                       style={{
                         backgroundColor: BAR_COLORS[i % BAR_COLORS.length],
                         height: `${Math.max(6, Math.round((count / maxLaunched) * 100))}%`,
                         border: `1px solid ${BAR_COLORS[i % BAR_COLORS.length]}66`
                       }}
                     />
-                    <span className="text-[10px] font-bold text-[#6B7494] text-center truncate max-w-[60px]" title={name}>{name}</span>
+                    <span className="text-[10px] font-bold text-[#6B7494] text-center truncate max-w-[96px]" title={name}>{name}</span>
                   </div>
                 ))}
               </div>
@@ -857,7 +1066,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
             {/* Donut SVG dinámico */}
             <div className="flex justify-center py-2">
-              {tests.length === 0 ? (
+              {filteredProcesses.length === 0 ? (
                 <div className="w-28 h-28 rounded-full border-[14px] border-[#DDE2EF] dark:border-[#2A3563] flex items-center justify-center">
                   <span className="text-[10px] text-[#6B7494]">0</span>
                 </div>
@@ -880,7 +1089,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     )}
                   </svg>
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-sm font-bold text-[#1F2A5E] dark:text-white">{tests.length}</span>
+                    <span className="text-sm font-bold text-[#1F2A5E] dark:text-white">{filteredProcesses.length}</span>
                   </div>
                 </div>
               )}
@@ -924,9 +1133,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               Listado de procesos
             </h3>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
               {/* Search */}
-              <div className="relative min-w-[260px]">
+              <div className="relative flex-1 sm:flex-initial min-w-[200px] sm:min-w-[260px]">
                 <input
                   type="text"
                   value={searchTerm}
@@ -938,15 +1147,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               </div>
 
               {/* Sort Dropdown */}
-              <div className="flex items-center gap-1 text-xs text-[#6B7494]">
+              <div className="flex items-center gap-1.5 text-xs text-[#6B7494]">
                 <span>Ordenar:</span>
-                <button
-                  type="button"
-                  className="font-medium text-[#161C3A] dark:text-zinc-300 flex items-center gap-1 cursor-pointer"
+                <select
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value as 'fecha' | 'nombre' | 'perfil')}
+                  className="font-semibold text-[#161C3A] dark:text-zinc-300 bg-transparent outline-none cursor-pointer"
                 >
-                  <span>{sortOrder}</span>
-                  <ChevronDown className="w-3 h-3 text-[#6B7494]" />
-                </button>
+                  <option value="fecha" className="text-[#161C3A]">Fecha</option>
+                  <option value="nombre" className="text-[#161C3A]">Nombre</option>
+                  <option value="perfil" className="text-[#161C3A]">Perfil</option>
+                </select>
               </div>
             </div>
           </div>
@@ -963,7 +1174,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDE2EF]/60 dark:divide-[#2A3563]/60">
-                {fullProcessList.map((p, idx) => (
+                {fullProcessList.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-xs text-[#6B7494]">
+                      No hay procesos que coincidan con los filtros seleccionados.
+                    </td>
+                  </tr>
+                ) : fullProcessList.map((p, idx) => (
                   <tr key={idx} className="hover:bg-[#E9EDF6]/40 dark:hover:bg-white/5 transition-colors">
                     <td
                       className="py-3.5 px-2 font-semibold text-[#2F5BA8] hover:underline cursor-pointer"

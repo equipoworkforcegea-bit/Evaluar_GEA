@@ -335,16 +335,11 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
 
   // Regularizar nombre del creador / usuario que lanzó el proceso
   const resolvedLaunchedBy = useMemo(() => {
-    if (process.launchedBy && !process.launchedBy.includes('Tania León')) {
-      return process.launchedBy;
+    if (process.launchedBy && process.launchedBy.trim()) {
+      return process.launchedBy.trim();
     }
-    const s = session || (typeof window !== 'undefined' ? AuthStorage.getSession() : null);
-    if (s?.fullName) {
-      const roleStr = s.role === 'SUPER_ADMIN' ? 'Super Administrador' : s.role === 'ADMIN' ? 'Administrador' : 'Selección';
-      return `${s.fullName} (${s.position || roleStr})`;
-    }
-    return 'Luis Zapata (Selección)';
-  }, [process.launchedBy, session]);
+    return 'Sin asignar';
+  }, [process.launchedBy]);
 
   // Manejador de confirmación para reiniciar examen del candidato
   const handleConfirmResetExam = async () => {
