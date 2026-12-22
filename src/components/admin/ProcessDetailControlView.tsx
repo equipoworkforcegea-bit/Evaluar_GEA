@@ -798,7 +798,7 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
           </div>
 
           {/* Right: Actions */}
-          <div className="flex items-center gap-2 self-end sm:self-center">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end sm:self-center">
             {activeTab === 'COMPARADOR' ? (
               <button
                 type="button"
@@ -1003,9 +1003,9 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
           {/* Candidates Table List */}
           <div className="bg-white dark:bg-[#182044] rounded-2xl border border-[#DDE2EF] dark:border-[#2A3563] shadow-2xs overflow-visible">
             <div className="overflow-visible">
-              <div className="min-w-[760px] divide-y divide-[#DDE2EF]/70 dark:divide-[#2A3563]/70">
+              <div className="md:min-w-[760px] divide-y divide-[#DDE2EF]/70 dark:divide-[#2A3563]/70">
                 {/* Table Header Row */}
-                <div className="px-5 py-3 bg-[#F8FAFC]/80 dark:bg-[#151D3F]/80 flex items-center justify-between text-[11px] font-bold text-[#6B7494] uppercase tracking-wider">
+                <div className="hidden md:flex px-5 py-3 bg-[#F8FAFC]/80 dark:bg-[#151D3F]/80 items-center justify-between text-[11px] font-bold text-[#6B7494] uppercase tracking-wider">
                   <div className="flex items-center gap-3">
                     <span className="w-4" />
                     <span>Candidato</span>
@@ -1059,7 +1059,7 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
                       <div
                         key={c.id}
                         onClick={() => onViewCandidateDetail(c)}
-                        className={`p-4 sm:p-5 flex items-center justify-between gap-4 transition-colors cursor-pointer hover:bg-[#E9EDF6]/30 dark:hover:bg-white/5 relative ${
+                        className={`p-3.5 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 transition-colors cursor-pointer hover:bg-[#E9EDF6]/30 dark:hover:bg-white/5 relative ${
                           activeMenuCandidateId === c.id ? 'z-50' : 'z-10'
                         } ${
                           isSelected ? 'bg-[#5844D8]/5' : ''
@@ -1165,7 +1165,7 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
                         </div>
 
                         {/* Right: Scores & Action Badges */}
-                        <div className="flex items-center gap-6 shrink-0">
+                        <div className="flex flex-wrap md:flex-nowrap items-center justify-between md:justify-end gap-3 md:gap-6 shrink-0 w-full md:w-auto pt-2.5 md:pt-0 border-t md:border-t-0 border-[#DDE2EF]/50 dark:border-[#2A3563]/50">
                           
                           {/* Big Percentage Match (87% en verde brillante) */}
                           <div className="text-right">
@@ -1890,7 +1890,7 @@ export const ProcessDetailControlView: React.FC<ProcessDetailControlViewProps> =
 
           {/* SECCIÓN 3: BOTTOM HORIZONTAL METRICS STRIP */}
           <div className="bg-white dark:bg-[#182044] rounded-2xl border border-[#DDE2EF] dark:border-[#2A3563] p-4 shadow-2xs overflow-x-auto">
-            <div className="flex items-center justify-between gap-6 min-w-[700px] text-xs font-bold">
+            <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-3 sm:gap-6 sm:min-w-[700px] text-xs font-bold">
               
               {/* Postulados */}
               <div className="flex items-center gap-2">

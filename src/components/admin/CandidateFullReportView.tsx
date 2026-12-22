@@ -955,7 +955,7 @@ export const CandidateFullReportView: React.FC<CandidateFullReportViewProps> = (
         {/* ========================================================================= */}
         {/* COLUMNA IZQUIERDA: TARJETA DEL CANDIDATO (EXACTA A CAPTURAS DE EVALUAR) */}
         {/* ========================================================================= */}
-        <div className="lg:col-span-4 bg-white dark:bg-[#182044] rounded-2xl border border-[#DDE2EF] dark:border-[#2A3563] p-5 shadow-2xs space-y-5 sticky top-4 relative">
+        <div className="lg:col-span-4 bg-white dark:bg-[#182044] rounded-2xl border border-[#DDE2EF] dark:border-[#2A3563] p-4 sm:p-5 shadow-2xs space-y-5 lg:sticky lg:top-4 relative">
           
           {/* Header del Candidato: Avatar, Nombre, Ranking y Menú Contextual Exacto */}
           <div className="flex items-start justify-between gap-3">
@@ -1303,18 +1303,18 @@ export const CandidateFullReportView: React.FC<CandidateFullReportViewProps> = (
         {/* ========================================================================= */}
         {/* COLUMNA DERECHA: INFORME PSICOMÉTRICO DISC (EXACTA A CAPTURAS DE EVALUAR) */}
         {/* ========================================================================= */}
-        <div className="lg:col-span-8 bg-white dark:bg-[#182044] rounded-2xl border border-[#DDE2EF] dark:border-[#2A3563] p-6 shadow-2xs space-y-6">
+        <div className="lg:col-span-8 bg-white dark:bg-[#182044] rounded-2xl border border-[#DDE2EF] dark:border-[#2A3563] p-4 sm:p-6 shadow-2xs space-y-6">
           
           {/* Tabs Superiores: DISC (con icono 4 colores) vs Competencias 🎓 */}
-          <div className="flex items-center justify-between border-b border-[#DDE2EF] dark:border-[#2A3563] pb-3">
-            <div className="flex items-center gap-8">
+          <div className="flex items-center justify-between gap-3 border-b border-[#DDE2EF] dark:border-[#2A3563] pb-3">
+            <div className="flex items-center gap-5 sm:gap-8 overflow-x-auto pb-1 sm:pb-0">
               
               {/* Tab 1: DISC */}
               {/* Tab Conocimientos */}
               <button
                 type="button"
                 onClick={() => setActiveMainTab('CONOCIMIENTOS')}
-                className={`flex items-center gap-2 pb-2 -mb-3 border-b-2 font-bold text-sm cursor-pointer transition-colors ${
+                className={`flex items-center gap-2 pb-2 sm:-mb-3 border-b-2 font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   activeMainTab === 'CONOCIMIENTOS'
                     ? 'border-[#5844D8] text-[#5844D8] dark:text-[#8B7CFF]'
                     : 'border-transparent text-[#6B7494] hover:text-[#161C3A]'
@@ -1326,7 +1326,7 @@ export const CandidateFullReportView: React.FC<CandidateFullReportViewProps> = (
               <button
                 type="button"
                 onClick={() => setActiveMainTab('DISC')}
-                className={`flex items-center gap-2 pb-2 -mb-3 border-b-2 font-bold text-sm cursor-pointer transition-colors ${
+                className={`flex items-center gap-2 pb-2 sm:-mb-3 border-b-2 font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   activeMainTab === 'DISC'
                     ? 'border-[#5844D8] text-[#5844D8] dark:text-[#8B7CFF]'
                     : 'border-transparent text-[#6B7494] hover:text-[#161C3A]'
@@ -1342,7 +1342,7 @@ export const CandidateFullReportView: React.FC<CandidateFullReportViewProps> = (
               <button
                 type="button"
                 onClick={() => setActiveMainTab('COMPETENCIAS')}
-                className={`flex items-center gap-2 pb-2 -mb-3 border-b-2 font-bold text-sm cursor-pointer transition-colors ${
+                className={`flex items-center gap-2 pb-2 sm:-mb-3 border-b-2 font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   activeMainTab === 'COMPETENCIAS'
                     ? 'border-[#5844D8] text-[#5844D8] dark:text-[#8B7CFF]'
                     : 'border-transparent text-[#6B7494] hover:text-[#161C3A]'
@@ -1356,7 +1356,7 @@ export const CandidateFullReportView: React.FC<CandidateFullReportViewProps> = (
               <button
                 type="button"
                 onClick={() => setActiveMainTab('HISTORIAL')}
-                className={`flex items-center gap-2 pb-2 -mb-3 border-b-2 font-bold text-sm cursor-pointer transition-colors ${
+                className={`flex items-center gap-2 pb-2 sm:-mb-3 border-b-2 font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   activeMainTab === 'HISTORIAL'
                     ? 'border-[#5844D8] text-[#5844D8] dark:text-[#8B7CFF]'
                     : 'border-transparent text-[#6B7494] hover:text-[#161C3A]'

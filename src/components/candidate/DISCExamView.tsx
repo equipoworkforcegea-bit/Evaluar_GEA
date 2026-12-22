@@ -189,9 +189,9 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
     >
       <div className="w-full max-w-4xl bg-white rounded-3xl shadow-xl border border-violet-100 overflow-hidden flex flex-col my-auto">
         {/* Header inside card - Sin la palabra evaluar y con salida bloqueada */}
-        <div className="flex items-center justify-between px-6 sm:px-8 py-4 border-b border-zinc-100">
-          <div className="flex items-center gap-2.5 select-none">
-            <div className="w-8 h-8 rounded-xl bg-[#1F2A5E] text-white flex items-center justify-center font-black text-xs tracking-wider shadow-xs">
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-4 sm:px-8 py-3.5 sm:py-4 border-b border-zinc-100">
+          <div className="flex items-center gap-2 select-none">
+            <div className="w-8 h-8 rounded-xl bg-[#1F2A5E] text-white flex items-center justify-center font-black text-xs tracking-wider shadow-xs shrink-0">
               GEA
             </div>
             <div className="flex flex-col">
@@ -200,16 +200,16 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="font-bold text-[#1F2A5E] text-base tracking-wide">DISC</span>
-            <span className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#EBFDF2] border border-[#A6F4C5] text-[#027A48] text-xs font-semibold">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="font-bold text-[#1F2A5E] text-sm sm:text-base tracking-wide">DISC</span>
+            <span className="flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full bg-[#EBFDF2] border border-[#A6F4C5] text-[#027A48] text-[11px] sm:text-xs font-semibold">
               <Wifi className="w-3.5 h-3.5" />
               Online
             </span>
           </div>
 
           <div 
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium cursor-help"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium cursor-help"
             title="Por seguridad del proceso de selección, la prueba no se puede pausar ni abandonar hasta finalizarla"
           >
             <Lock className="w-3.5 h-3.5 text-amber-600" />
@@ -218,10 +218,10 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 flex flex-col p-6 sm:p-8 min-h-[460px] justify-between">
+        <div className="flex-1 flex flex-col p-4 sm:p-8 min-h-[380px] sm:min-h-[460px] justify-between">
           {/* Question 1: Intro Section 1 */}
           {currentQuestion === 1 && (
-            <div className="flex-1 flex flex-col items-center justify-center text-center gap-6 py-6">
+            <div className="flex-1 flex flex-col items-center justify-center text-center gap-5 sm:gap-6 py-4 sm:py-6">
               <div className="text-zinc-600 font-normal leading-relaxed text-sm sm:text-base">
                 Del siguiente listado, escoge las palabras que<br />
                 <span className="font-bold text-zinc-900 tracking-wide uppercase">
@@ -229,7 +229,7 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
                 </span>
               </div>
 
-              <div className="w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
+              <div className="w-44 h-44 sm:w-64 sm:h-64 flex items-center justify-center">
                 <img
                   src={discMirrorImg}
                   alt="Auto-descripción en el trabajo"
@@ -267,7 +267,7 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
                         key={word}
                         type="button"
                         onClick={() => !isDisabled && handleToggle(word)}
-                        className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl border text-sm transition-all text-left cursor-pointer ${
+                        className={`w-full min-h-[44px] flex items-center gap-3 sm:gap-3.5 px-3.5 sm:px-4 py-2.5 rounded-xl border text-sm transition-all text-left cursor-pointer touch-manipulation ${
                           isSelected
                             ? 'border-[#6851FF] bg-[#F5F3FF] text-[#1F2A5E] font-medium shadow-xs'
                             : isDisabled
@@ -304,7 +304,7 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
                         key={word}
                         type="button"
                         onClick={() => !isDisabled && handleToggle(word)}
-                        className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl border text-sm transition-all text-left cursor-pointer ${
+                        className={`w-full min-h-[44px] flex items-center gap-3 sm:gap-3.5 px-3.5 sm:px-4 py-2.5 rounded-xl border text-sm transition-all text-left cursor-pointer touch-manipulation ${
                           isSelected
                             ? 'border-[#6851FF] bg-[#F5F3FF] text-[#1F2A5E] font-medium shadow-xs'
                             : isDisabled
@@ -350,7 +350,7 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
 
           {/* Question 6: Intro Section 2 */}
           {currentQuestion === 6 && (
-            <div className="flex-1 flex flex-col items-center justify-center text-center gap-6 py-6">
+            <div className="flex-1 flex flex-col items-center justify-center text-center gap-5 sm:gap-6 py-4 sm:py-6">
               <div className="text-zinc-600 font-normal leading-relaxed text-sm sm:text-base">
                 Del siguiente listado, escoge las palabras que mejor describen<br />
                 <span className="font-bold text-zinc-900 tracking-wide uppercase">
@@ -358,7 +358,7 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
                 </span>
               </div>
 
-              <div className="w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
+              <div className="w-44 h-44 sm:w-64 sm:h-64 flex items-center justify-center">
                 <img
                   src={discColleaguesImg}
                   alt="Opinión de compañeros"
@@ -396,7 +396,7 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
                         key={word}
                         type="button"
                         onClick={() => !isDisabled && handleToggle(word)}
-                        className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl border text-sm transition-all text-left cursor-pointer ${
+                        className={`w-full min-h-[44px] flex items-center gap-3 sm:gap-3.5 px-3.5 sm:px-4 py-2.5 rounded-xl border text-sm transition-all text-left cursor-pointer touch-manipulation ${
                           isSelected
                             ? 'border-[#6851FF] bg-[#F5F3FF] text-[#1F2A5E] font-medium shadow-xs'
                             : isDisabled
@@ -433,7 +433,7 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
                         key={word}
                         type="button"
                         onClick={() => !isDisabled && handleToggle(word)}
-                        className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl border text-sm transition-all text-left cursor-pointer ${
+                        className={`w-full min-h-[44px] flex items-center gap-3 sm:gap-3.5 px-3.5 sm:px-4 py-2.5 rounded-xl border text-sm transition-all text-left cursor-pointer touch-manipulation ${
                           isSelected
                             ? 'border-[#6851FF] bg-[#F5F3FF] text-[#1F2A5E] font-medium shadow-xs'
                             : isDisabled
@@ -479,18 +479,18 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
         </div>
 
         {/* Footer Navigation Bar */}
-        <div className="flex items-center justify-between px-6 sm:px-8 py-4 bg-white border-t border-zinc-100">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-8 py-3.5 sm:py-4 bg-white border-t border-zinc-100">
           <button
             type="button"
             onClick={handlePrev}
             disabled={currentQuestion === 1}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-violet-400 text-[#6851FF] font-semibold text-sm hover:bg-violet-50 transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2.5 rounded-xl border border-violet-400 text-[#6851FF] font-semibold text-xs sm:text-sm hover:bg-violet-50 transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none touch-manipulation"
           >
             <ArrowLeft className="w-4 h-4" />
-            Anterior
+            <span>Anterior</span>
           </button>
 
-          <div className="text-sm font-semibold text-zinc-500">
+          <div className="text-xs sm:text-sm font-semibold text-zinc-500 text-center">
             Pregunta <span className="font-bold text-zinc-900">{currentQuestion}</span>{' '}
             <span className="text-zinc-400">/ {TOTAL_QUESTIONS}</span>
           </div>
@@ -499,7 +499,7 @@ export const DISCExamView: React.FC<DISCExamViewProps> = ({
             type="button"
             onClick={handleNext}
             disabled={!canGoNext()}
-            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all shadow-md ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md touch-manipulation ${
               canGoNext()
                 ? 'bg-[#6851FF] hover:bg-[#5841EF] text-white shadow-violet-500/25 cursor-pointer active:scale-98'
                 : 'bg-[#C3B8FE] text-white cursor-not-allowed shadow-none'

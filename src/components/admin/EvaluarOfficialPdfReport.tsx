@@ -480,7 +480,7 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
     <div id="evaluar-official-pdf-report-portal" className="fixed inset-0 z-[9999] overflow-y-auto bg-zinc-950/80 backdrop-blur-xs flex flex-col items-center py-6 px-2 sm:px-4 print:p-0 print:bg-white print:static print:overflow-visible">
       
       {/* Top Floating Action Bar (Hidden on print) */}
-      <div className="evaluar-no-print fixed top-4 right-4 z-[210] flex items-center gap-3 print:hidden bg-zinc-900/90 text-white px-5 py-2.5 rounded-2xl border border-zinc-700 shadow-2xl backdrop-blur-md">
+      <div className="evaluar-no-print fixed top-3 right-3 left-3 sm:left-auto sm:top-4 sm:right-4 z-[210] flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3 print:hidden bg-zinc-900/95 text-white px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-2xl border border-zinc-700 shadow-2xl backdrop-blur-md">
         <span className="text-xs font-semibold text-zinc-300">Reporte Oficial ({totalPages} {totalPages === 1 ? 'pág.' : 'págs.'})</span>
         
         {reportFormat === 'WORD' ? (
@@ -520,9 +520,10 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
       {/* ========================================================================= */}
       {/* CONTENEDOR MULTIPÁGINA A4 OFICIAL EVALUAR                                 */}
       {/* ========================================================================= */}
-      <div 
-        id="evaluar-official-pdf-report-root" 
-        className="w-[210mm] max-w-full space-y-6 print:space-y-0 print:w-[210mm] text-zinc-900 font-sans"
+      <div className="w-full overflow-x-auto pt-14 sm:pt-0 pb-4 print:pt-0 print:pb-0 print:overflow-visible flex justify-start md:justify-center">
+        <div 
+          id="evaluar-official-pdf-report-root" 
+          className="w-[210mm] min-w-[210mm] mx-auto space-y-6 print:space-y-0 print:w-[210mm] text-zinc-900 font-sans"
       >
 
         {/* ------------------------------------------------------------------------- */}
@@ -1970,6 +1971,7 @@ export const EvaluarOfficialPdfReport: React.FC<EvaluarOfficialPdfReportProps> =
         </div>
         )}
 
+        </div>
       </div>
 
     </div>,

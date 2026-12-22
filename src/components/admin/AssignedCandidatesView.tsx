@@ -286,13 +286,13 @@ export const AssignedCandidatesView: React.FC<AssignedCandidatesViewProps> = ({
           </div>
 
           {/* Filter by Process Dropdown */}
-          <div className="flex items-center gap-2 shrink-0">
-            <Filter className="w-4 h-4 text-zinc-400" />
-            <span className="text-xs text-zinc-500 font-medium">Proceso:</span>
+          <div className="flex items-center gap-2 w-full md:w-auto min-w-0">
+            <Filter className="w-4 h-4 text-zinc-400 shrink-0" />
+            <span className="text-xs text-zinc-500 font-medium shrink-0">Proceso:</span>
             <select
               value={selectedProcessFilter}
               onChange={e => setSelectedProcessFilter(e.target.value)}
-              className="px-3 py-2 text-xs font-semibold rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 outline-none focus:ring-1 focus:ring-[#1F2A5E] cursor-pointer"
+              className="w-full md:w-auto max-w-full min-w-0 px-3 py-2 text-xs font-semibold rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 outline-none focus:ring-1 focus:ring-[#1F2A5E] cursor-pointer"
             >
               <option value="TODOS">Todos los procesos convocados</option>
               {tests.map(t => (
@@ -306,7 +306,7 @@ export const AssignedCandidatesView: React.FC<AssignedCandidatesViewProps> = ({
         </div>
 
         {/* Counter strip */}
-        <div className="flex items-center justify-between text-xs text-zinc-500 pt-1 border-t border-zinc-100 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 pt-1 border-t border-zinc-100 dark:border-zinc-800">
           <span>Mostrando <strong>{filteredCandidates.length}</strong> de <strong>{candidatesList.length}</strong> postulantes convocados</span>
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1.5 text-xs">

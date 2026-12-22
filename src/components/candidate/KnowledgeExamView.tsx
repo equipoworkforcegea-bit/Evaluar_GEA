@@ -244,9 +244,9 @@ export const KnowledgeExamView: React.FC<KnowledgeExamViewProps> = ({
       <div className="w-full max-w-4xl bg-white rounded-3xl shadow-xl border border-violet-100 overflow-hidden flex flex-col my-auto">
         
         {/* Header inside card - Sin la palabra evaluar y con salida bloqueada */}
-        <div className="flex items-center justify-between px-6 sm:px-8 py-4 border-b border-zinc-100">
-          <div className="flex items-center gap-2.5 select-none">
-            <div className="w-8 h-8 rounded-xl bg-[#1F2A5E] text-white flex items-center justify-center font-black text-xs tracking-wider shadow-xs">
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-4 sm:px-8 py-3.5 sm:py-4 border-b border-zinc-100">
+          <div className="flex items-center gap-2 select-none">
+            <div className="w-8 h-8 rounded-xl bg-[#1F2A5E] text-white flex items-center justify-center font-black text-xs tracking-wider shadow-xs shrink-0">
               GEA
             </div>
             <div className="flex flex-col">
@@ -255,20 +255,20 @@ export const KnowledgeExamView: React.FC<KnowledgeExamViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-xs font-bold">
-              <BookOpen className="w-3.5 h-3.5" />
-              <span className="truncate max-w-[140px] sm:max-w-[200px]">{topicName}</span>
+          <div className="flex items-center gap-1.5 sm:gap-3 flex-wrap">
+            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-[11px] sm:text-xs font-bold">
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate max-w-[120px] sm:max-w-[200px]">{topicName}</span>
             </div>
 
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-mono font-bold">
+            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] sm:text-xs font-mono font-bold">
               <Clock className="w-3.5 h-3.5 text-slate-500" />
               <span>{formatTimer(secondsRemaining)}</span>
             </div>
           </div>
 
           <div 
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium cursor-help"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium cursor-help"
             title="Por seguridad del proceso de selección, la prueba no se puede pausar ni abandonar hasta finalizarla"
           >
             <Lock className="w-3.5 h-3.5 text-amber-600" />
@@ -285,7 +285,7 @@ export const KnowledgeExamView: React.FC<KnowledgeExamViewProps> = ({
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 flex flex-col p-6 sm:p-9 min-h-[460px] justify-between">
+        <div className="flex-1 flex flex-col p-4 sm:p-9 min-h-[380px] sm:min-h-[460px] justify-between">
           <div className="space-y-6">
             
             {/* Metadata de pregunta */}
@@ -314,7 +314,7 @@ export const KnowledgeExamView: React.FC<KnowledgeExamViewProps> = ({
                     key={idx}
                     type="button"
                     onClick={() => handleSelectOption(option.text)}
-                    className={`w-full text-left p-4 rounded-2xl border transition-all flex items-start gap-3.5 cursor-pointer ${
+                    className={`w-full min-h-[48px] text-left p-3.5 sm:p-4 rounded-2xl border transition-all flex items-start gap-3 sm:gap-3.5 cursor-pointer touch-manipulation ${
                       isSelected
                         ? 'border-[#6D28D9] bg-purple-50/70 ring-2 ring-purple-100 shadow-xs'
                         : 'border-slate-200 bg-white hover:border-purple-300 hover:bg-slate-50/50'
@@ -341,12 +341,12 @@ export const KnowledgeExamView: React.FC<KnowledgeExamViewProps> = ({
           </div>
 
           {/* Footer Controls */}
-          <div className="pt-6 border-t border-slate-100 flex items-center justify-between">
+          <div className="pt-5 sm:pt-6 border-t border-slate-100 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={handlePrev}
               disabled={currentIndex === 0}
-              className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold text-xs hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
+              className="px-4 sm:px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold text-xs hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 touch-manipulation"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Anterior</span>
@@ -356,7 +356,7 @@ export const KnowledgeExamView: React.FC<KnowledgeExamViewProps> = ({
               type="button"
               onClick={handleNext}
               disabled={!currentSelected}
-              className={`px-7 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md transition-all active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`px-5 sm:px-7 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md transition-all active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation ${
                 isLast
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                   : 'bg-[#6D28D9] hover:bg-[#5B21B6] text-white'

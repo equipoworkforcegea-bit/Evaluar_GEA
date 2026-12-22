@@ -30,7 +30,6 @@ const TAB_TO_PATH: Record<MainAdminTab, string> = {
   PROCESOS: 'procesos',
   ANALITICA: 'analitica',
   PERFILES: 'perfiles',
-  TALENT_POOL: 'talent-pool',
   DESARROLLO: 'desarrollo',
   POTENCIAL: 'potencial',
   POSTULANTES: 'postulantes',
@@ -47,7 +46,6 @@ const PATH_TO_TAB: Record<string, MainAdminTab> = {
   'procesos': 'PROCESOS',
   'analitica': 'ANALITICA',
   'perfiles': 'PERFILES',
-  'talent-pool': 'TALENT_POOL',
   'desarrollo': 'DESARROLLO',
   'potencial': 'POTENCIAL',
   'postulantes': 'POSTULANTES',
@@ -178,7 +176,7 @@ function AdminView({
   };
 
   return (
-    <div className="min-h-screen flex bg-[var(--bg-page)] text-[var(--text-primary)] font-sans antialiased selection:bg-[#1F2A5E] selection:text-white transition-colors">
+    <div className="min-h-screen flex flex-col md:flex-row bg-[var(--bg-page)] text-[var(--text-primary)] font-sans antialiased selection:bg-[#1F2A5E] selection:text-white transition-colors">
       {/* SIDEBAR LATERAL IZQUIERDO OFICIAL */}
       <AdminSidebar
         activeTab={activeTab}
@@ -200,8 +198,8 @@ function AdminView({
       />
 
       {/* ÁREA CENTRAL DE CONTENIDO */}
-      <div className="relative flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1560px] w-full mx-auto focus:outline-hidden">
+      <div className="relative flex-1 flex flex-col min-w-0 min-h-0 md:h-screen md:overflow-y-auto">
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-[1560px] w-full mx-auto focus:outline-hidden">
           <AdminDashboard
             candidates={candidates}
             onUpdateCandidate={onUpdateCandidate}

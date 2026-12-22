@@ -294,7 +294,7 @@ export const EvaluarProcessListView: React.FC<EvaluarProcessListViewProps> = ({
         </div>
 
         {/* Buttons on Right: Postulantes asignados + Entrevistas (outline) + + Nuevo proceso (solid navy) */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
           {onViewAssignedCandidates && (
             <button
               type="button"
@@ -328,7 +328,7 @@ export const EvaluarProcessListView: React.FC<EvaluarProcessListViewProps> = ({
       </div>
 
       {/* 2. SUB-FILTERS PILLS ROW: "Por creación ∨"  "Lanzado ∨"  [Red filter icon] */}
-      <div className="flex items-center gap-2 text-xs" onClick={(e) => { if ((e.target as HTMLElement).closest('[data-dropdown]') === null) setOpenSubDropdown(null); }}>
+      <div className="flex flex-wrap items-center gap-2 text-xs" onClick={(e) => { if ((e.target as HTMLElement).closest('[data-dropdown]') === null) setOpenSubDropdown(null); }}>
         
         {/* Sort: Por creación */}
         <div className="relative" data-dropdown>
@@ -760,10 +760,10 @@ export const EvaluarProcessListView: React.FC<EvaluarProcessListViewProps> = ({
                 </div>
 
                 {/* RIGHT COLUMN: 4 EXACT WHITE METRIC BOXES + THREE DOTS BUTTON */}
-                <div className="flex items-center gap-2.5 shrink-0 self-end lg:self-center">
+                <div className="flex items-center gap-2.5 shrink-0 w-full lg:w-auto justify-between lg:justify-end self-stretch lg:self-center">
                   
                   {/* The 4 Individual Metric Boxes */}
-                  <div className="grid grid-cols-4 gap-2 text-center">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center flex-1 lg:flex-initial">
                     
                     {/* 1. Finalizado (Green) */}
                     <div className="py-2.5 px-3 min-w-[76px] sm:min-w-[84px] bg-white dark:bg-zinc-800/60 rounded-xl border border-zinc-200/90 dark:border-zinc-700 shadow-2xs">

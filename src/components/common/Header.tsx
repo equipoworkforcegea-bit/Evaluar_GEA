@@ -146,20 +146,6 @@ export const Header: React.FC<HeaderProps> = ({
                   <Rocket className={`w-4 h-4 ${activeAdminTab === 'PROCESOS' ? 'text-white' : 'text-[#6B7494]'}`} />
                   <span>Procesos</span>
                 </button>
-
-                {/* 4. Talent Pool */}
-                <button
-                  type="button"
-                  onClick={() => handleTabClick('TALENT_POOL')}
-                  className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    activeAdminTab === 'TALENT_POOL'
-                      ? 'bg-[#1F2A5E] text-white shadow-2xs font-bold'
-                      : 'text-[#6B7494] hover:text-[#1F2A5E] hover:bg-[#E9EDF6]/60 dark:text-[#9AA5C4] dark:hover:text-white dark:hover:bg-white/5'
-                  }`}
-                >
-                  <Users className={`w-4 h-4 ${activeAdminTab === 'TALENT_POOL' ? 'text-white' : 'text-[#6B7494]'}`} />
-                  <span>Talent Pool</span>
-                </button>
               </nav>
             ) : (
               <div className="flex items-center gap-2">

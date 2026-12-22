@@ -500,7 +500,7 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
   };
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 font-sans animate-in fade-in">
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 sm:py-8 space-y-5 sm:space-y-6 font-sans animate-in fade-in">
       
       {/* 1. TOP HEADER BANNER (GEA BRAND BANNER) */}
       <div className="p-5 sm:p-7 rounded-3xl bg-white dark:bg-[#182044] border border-[#DDE2EF] dark:border-[#2A3563] shadow-2xs relative overflow-hidden">
@@ -553,7 +553,7 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
             return (
               <div
                 key={proc.id}
-                className="p-6 sm:p-8 rounded-3xl border border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] shadow-xs space-y-6"
+                className="p-4 sm:p-8 rounded-2xl sm:rounded-3xl border border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] shadow-xs space-y-5 sm:space-y-6"
               >
                 {/* 2.1 CABECERA DE LA TARJETA: TÍTULO, METADATA Y DESCRIPCIÓN */}
                 <div className="space-y-3 pb-6 border-b border-slate-100 dark:border-slate-800">
@@ -640,9 +640,9 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="shrink-0 self-end md:self-center">
+                      <div className="shrink-0 w-full md:w-auto self-stretch md:self-center">
                         {proc.discConfig.isCompleted ? (
-                          <div className="px-5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 font-bold text-xs flex items-center gap-1.5 shadow-2xs">
+                          <div className="w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 font-bold text-xs flex items-center gap-1.5 shadow-2xs">
                             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                             <span>Prueba Rendida</span>
                           </div>
@@ -656,7 +656,7 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
                               '2 secciones conductuales (10 preguntas)',
                               proc.discConfig.durationMinutes
                             )}
-                            className="px-5 py-2.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-sm transition-all active:scale-98"
+                            className="w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-sm transition-all active:scale-98 touch-manipulation"
                           >
                             <Rocket className="w-3.5 h-3.5 fill-white/20" />
                             <span>Iniciar Prueba DISC</span>
@@ -713,9 +713,9 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
                               </div>
                             </div>
 
-                            <div className="shrink-0 self-end sm:self-center">
+                            <div className="shrink-0 w-full sm:w-auto self-stretch sm:self-center">
                               {kItem.isCompleted ? (
-                                <div className="px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-300 font-bold text-xs flex items-center gap-1.5 shadow-2xs">
+                                <div className="w-full sm:w-auto justify-center px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-300 font-bold text-xs flex items-center gap-1.5 shadow-2xs">
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                                   <span>Prueba Rendida</span>
                                 </div>
@@ -739,7 +739,7 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
                                     `${kItem.questionCount} preguntas obligatorias`,
                                     kItem.durationMinutes
                                   )}
-                                  className="px-4 py-2 rounded-xl bg-[#1F2A5E] hover:bg-[#182348] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-98"
+                                  className="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-xl bg-[#1F2A5E] hover:bg-[#182348] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-98 touch-manipulation"
                                 >
                                   <Rocket className="w-3.5 h-3.5 fill-white/20" />
                                   <span>Iniciar Cuestionario</span>
@@ -804,9 +804,9 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
                               </div>
                             </div>
 
-                            <div className="shrink-0 self-end sm:self-center">
+                            <div className="shrink-0 w-full sm:w-auto self-stretch sm:self-center">
                               {compItem.isCompleted ? (
-                                <div className="px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-300 font-bold text-xs flex items-center gap-1.5 shadow-2xs">
+                                <div className="w-full sm:w-auto justify-center px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-300 font-bold text-xs flex items-center gap-1.5 shadow-2xs">
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                                   <span>Prueba Rendida</span>
                                 </div>
@@ -825,7 +825,7 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
                                     `${compItem.questionCount} bloques conductuales obligatorios`,
                                     compItem.durationMinutes
                                   )}
-                                  className="px-4 py-2 rounded-xl bg-[#1F2A5E] hover:bg-[#182348] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-98"
+                                  className="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-xl bg-[#1F2A5E] hover:bg-[#182348] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-98 touch-manipulation"
                                 >
                                   <Rocket className="w-3.5 h-3.5 fill-white/20" />
                                   <span>Iniciar Evaluación</span>
@@ -850,7 +850,7 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
       {/* 3. MODAL DE ADVERTENCIA PREVIA ESTRICTA: NO SE PERMITE SALIR DE LA PRUEBA */}
       {warningModalTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white dark:bg-zinc-900 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 dark:border-zinc-800 space-y-5 animate-in zoom-in-95 text-zinc-900 dark:text-zinc-100">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 shadow-2xl border border-slate-200 dark:border-zinc-800 space-y-4 sm:space-y-5 animate-in zoom-in-95 text-zinc-900 dark:text-zinc-100">
             
             {/* Header del Modal */}
             <div className="flex items-start gap-3.5">
@@ -911,11 +911,11 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
             </label>
 
             {/* Botones de Acción */}
-            <div className="pt-2 flex items-center justify-end gap-3">
+            <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setWarningModalTarget(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 Cancelar y Volver
               </button>
@@ -924,7 +924,7 @@ export const ProcesosInvitadosView: React.FC<ProcesosInvitadosViewProps> = ({
                 type="button"
                 disabled={!hasAcknowledgedLockWarning}
                 onClick={handleConfirmStartExam}
-                className="px-6 py-2.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+                className="w-full sm:w-auto justify-center px-6 py-2.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
               >
                 <Rocket className="w-3.5 h-3.5 fill-white/20" />
                 <span>Comenzar Evaluación Ahora</span>

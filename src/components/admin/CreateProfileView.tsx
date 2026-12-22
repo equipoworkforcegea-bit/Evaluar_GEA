@@ -1979,7 +1979,7 @@ Requisitos:
                     {knowledgeItems.map((kItem) => (
                       <div
                         key={kItem.id}
-                        className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-slate-50/60 transition-colors relative"
+                        className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-slate-50/60 transition-colors relative"
                       >
                         {/* Izquierda: Icono + Título + Badge */}
                         <div className="flex items-center gap-3 min-w-0">
@@ -1997,7 +1997,7 @@ Requisitos:
                         </div>
 
                         {/* Derecha: Control de Peso (-) 25% (+) + Info + Menú 3 puntos */}
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                           {/* Control de porcentaje */}
                           <div className="flex items-center border border-slate-200 rounded-full px-1.5 py-0.5 bg-white shadow-2xs">
                             <button
@@ -2170,10 +2170,10 @@ Requisitos:
                         {selectedCompetencies.map((compName) => (
                           <div
                             key={compName}
-                            className="p-3.5 sm:p-4 flex items-start justify-between gap-3 hover:bg-slate-50/60 transition-colors relative"
+                            className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3 hover:bg-slate-50/60 transition-colors relative"
                           >
                             {/* Izquierda: Icono + Título de Competencia + Descripción debajo */}
-                            <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <div className="flex items-start gap-3 min-w-0 flex-1 w-full">
                               <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0 mt-0.5">
                                 <GraduationCap className="w-3.5 h-3.5 text-emerald-600" />
                               </div>
@@ -2192,7 +2192,7 @@ Requisitos:
                             </div>
 
                             {/* Derecha: Control Peso [- 33% +] + Control Nivel [- 7 +] + Botón 3 puntos */}
-                            <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 pt-0.5 self-end sm:self-auto">
                               {/* Control del peso de la competencia */}
                               <div
                                 className="flex items-center border border-slate-200 rounded-full px-1.5 py-0.5 bg-white shadow-2xs"

@@ -7,7 +7,6 @@ import { ProcessDetailControlView } from './ProcessDetailControlView';
 import { CandidateFullReportView } from './CandidateFullReportView';
 import { AnalyticsView } from './AnalyticsView';
 import { ProfilesManagerView } from './ProfilesManagerView';
-import { TalentPoolView } from './TalentPoolView';
 import { TrustView } from './TrustView';
 import { ViralizacionView } from './ViralizacionView';
 import { CreateProcessModal } from './CreateProcessModal';
@@ -38,7 +37,6 @@ export type MainAdminTab =
   | 'ANALITICA' 
   | 'PERFILES' 
   | 'PROCESOS' 
-  | 'TALENT_POOL' 
   | 'DESARROLLO' 
   | 'POTENCIAL'
   | 'POSTULANTES'
@@ -424,7 +422,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-[1520px] mx-auto px-1 sm:px-6 py-3 sm:py-6 space-y-4 sm:space-y-6">
       
       {/* Toast Notification */}
       {toastMessage && (
@@ -704,19 +702,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onViewCandidateDetail={(cand) => setSelectedCandidate(cand)}
           onSwitchToCandidateExam={onSwitchToCandidateView}
           onViewAssignedCandidates={() => setActiveTab('POSTULANTES')}
-        />
-      )}
-
-      {/* 5. TALENT POOL (Gestión de Evaluaciones y Candidatos) */}
-      {activeTab === 'TALENT_POOL' && (
-        <TalentPoolView
-          candidates={candidates}
-          onTabChange={setActiveTab}
-          onOpenSimulator={() => onSwitchToCandidateView()}
-          onCreateProcess={() => {
-            setCreateProcessPreselectedProfileId(null);
-            setShowCreateProcessModal(true);
-          }}
         />
       )}
 

@@ -272,7 +272,7 @@ export const InformesView: React.FC<InformesViewProps> = ({
         <select
           value={selectedTestId}
           onChange={(e) => setSelectedTestId(e.target.value)}
-          className="px-3 py-2 text-xs rounded-xl border border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] text-[#161C3A] dark:text-white outline-none focus:border-[#2F5BA8] cursor-pointer"
+          className="w-full sm:w-auto max-w-full px-3 py-2 text-xs rounded-xl border border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] text-[#161C3A] dark:text-white outline-none focus:border-[#2F5BA8] cursor-pointer"
         >
           <option value="TODOS">Todos los procesos</option>
           {tests.map(t => (
@@ -284,7 +284,7 @@ export const InformesView: React.FC<InformesViewProps> = ({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 text-xs rounded-xl border border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] text-[#161C3A] dark:text-white outline-none focus:border-[#2F5BA8] cursor-pointer"
+          className="w-full sm:w-auto px-3 py-2 text-xs rounded-xl border border-[#DDE2EF] dark:border-[#2A3563] bg-white dark:bg-[#182044] text-[#161C3A] dark:text-white outline-none focus:border-[#2F5BA8] cursor-pointer"
         >
           <option value="TODOS">Todos los estados</option>
           <option value="COMPLETADOS">Completados / Evaluados</option>
